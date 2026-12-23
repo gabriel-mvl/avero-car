@@ -1,0 +1,25 @@
+export type Car = {
+  name: string; plate: string; year?: string;
+  startKm: number; startDate: string; lastBackup?: string;
+};
+
+/** "uso": repete por km e/ou meses. "data": vence numa data fixa (IPVA, seguro...). */
+export type Plan = {
+  id: string; name: string; rule: 'uso' | 'data';
+  everyKm?: number; everyMonths?: number;
+  baseKm?: number; baseDate?: string;
+  dueDate?: string;
+};
+
+export type EntryType = 'servico' | 'combustivel' | 'despesa' | 'km';
+export type Entry = {
+  id: string; type: EntryType; date: string; km?: number; cost?: number;
+  title?: string; place?: string; notes?: string;
+  planIds?: string[]; fileIds?: string[];
+  liters?: number; fuel?: string; full?: boolean;
+};
+
+export type Fact = { id: string; label: string; value: string; kind: 'texto' | 'telefone'; pinned?: boolean };
+export type StoredFile = { id: string; name: string; type: string; data: ArrayBuffer };
+
+export type Data = { car?: Car; plans: Plan[]; entries: Entry[]; facts: Fact[] };

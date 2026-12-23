@@ -2,6 +2,8 @@
 
 Versão 1, 23/12/2026. Avero Car é o nome do repositório, usado aqui como nome provisório.
 
+> **Situação atual:** o projeto começou como aplicativo de uso pessoal, um PWA sem servidor. Este documento vale para um eventual lançamento ao público.
+
 ## 1. Resumo
 
 O Avero Car reúne num só aplicativo o que o dono de um carro no Brasil hoje resolve em vários lugares: documentos, IPVA, multas, pedágio sem cancela, manutenção, combustível, seguro, valor de mercado, compra e venda.

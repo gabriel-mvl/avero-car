@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { addMonths, daysBetween } from '../src/lib/dates';
+import { parseNum, showPlate } from '../src/lib/format';
+import { allStatus, consumption, costs, currentReading, kmPerDay, status } from '../src/lib/calc';
+import type { Data, Entry, Plan } from '../src/lib/types';
+
+const car = { name: 'Onix', plate: 'ABC1D23', startKm: 80000, startDate: '2026-01-01' };
+const mk = (entries: Entry[] = [], plans: Plan[] = []): Data => ({ car, plans, entries, facts: [] });
+const oil: Plan = { id: 'o', name: 'Óleo', rule: 'uso', everyKm: 10000, everyMonths: 12, baseKm: 75000, baseDate: '2025-11-01' };
+
+describe('números e datas', () => {
+  it('lê formatos brasileiros', () => {
+    expect(parseNum('1.234,56')).toBe(1234.56);
+    expect(parseNum('84.320')).toBe(84320);
+    expect(parseNum('5.89')).toBe(5.89);
+    expect(parseNum('R$ 200')).toBe(200);
+    expect(parseNum('')).toBeUndefined();
+  });
+  it('soma meses sem estourar o fim do mês', () => {
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonths('2026-08-31', 6)).toBe('2027-02-28');
+    expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1);
+  });
+  it('mostra a placa antiga com hífen', () => {
+    expect(showPlate('ABC1234')).toBe('ABC-1234');
+    expect(showPlate('ABC1D23')).toBe('ABC1D23');
+  });
+});
+
+describe('plano', () => {
+  it('vence pelo que chegar primeiro', () => {
+    const d = mk([{ id: '1', type: 'km', date: '2026-04-11', km: 84000 }], [oil]);
+    expect(kmPerDay(d, '2026-04-11')).toBe(40);
+    const s = status(oil, d, '2026-04-11');
+    expect(s).toMatchObject({ dueKm: 85000, kmLeft: 1000, by: 'km', state: 'perto', eta: 25, etaDate: '2026-05-06' });
+  });
+  it('fica vencido por km ou por data', () => {
+    expect(status(oil, mk([{ id: '1', type: 'km', date: '2026-04-11', km: 85000 }]), '2026-04-11').state).toBe('vencido');
+    expect(status(oil, mk(), '2026-11-02').state).toBe('vencido');
+    expect(status(oil, mk(), '2026-11-01').state).toBe('perto');
+  });
+  it('o serviço registrado reinicia a contagem, e apagar desfaz', () => {
+    const e: Entry = { id: '1', type: 'servico', date: '2026-02-01', km: 81000, planIds: ['o'] };
+    expect(status(oil, mk([e]), '2026-02-01').dueKm).toBe(91000);
+    expect(status(oil, mk([]), '2026-02-01').dueKm).toBe(85000);
+  });
+  it('sem base pede informação e vai para o fim', () => {
+    const blank: Plan = { id: 'x', name: 'Velas', rule: 'uso', everyKm: 40000 };
+    const l = allStatus(mk([], [blank, oil]), '2026-01-01');
+    expect(l.map((s) => s.state)).toEqual(['ok', 'falta']);
+  });
+});
+
+describe('uso', () => {
+  it('a leitura atual é a mais recente', () => {
+    const d = mk([{ id: '1', type: 'km', date: '2026-02-01', km: 81000 }, { id: '2', type: 'servico', date: '2026-01-10', km: 80200 }]);
+    expect(currentReading(d).km).toBe(81000);
+  });
+  it('calcula consumo de cheio a cheio com parcial no meio', () => {
+    const f = (id: string, km: number, liters: number, full: boolean): Entry => ({ id, type: 'combustivel', date: '2026-01-01', km, liters, full });
+    const c = consumption([f('a', 1000, 40, true), f('b', 1200, 10, false), f('c', 1500, 40, true), f('d', 1900, 40, true)]);
+    expect(c.per.get('a')).toBeUndefined();
+    expect(c.per.get('b')).toBeUndefined();
+    expect(c.per.get('c')).toBe(10);
+    expect(c.average).toBe(10);
+  });
+  it('soma custos do mês, do ano e por km', () => {
+    const d = mk([
+      { id: '1', type: 'despesa', date: '2026-06-02', cost: 100 },
+      { id: '2', type: 'servico', date: '2026-05-02', cost: 400, km: 81000 },
+      { id: '3', type: 'despesa', date: '2025-01-02', cost: 999 },
+    ]);
+    expect(costs(d, '2026-06-20')).toEqual({ month: 100, year: 500, perKm: 0.5 });
+  });
+});
