@@ -22,6 +22,9 @@ const sm = f({ month: 'short', year: 'numeric' });
 const my = f({ month: 'long', year: 'numeric' });
 export const longDate = (s: string) => full.format(fromISO(s));
 export const shortDate = (s: string) => dm.format(fromISO(s)).replace('.', '').replace(' de ', ' ');
+const mo = f({ month: 'short' });
+export const mon = (s: string) => mo.format(fromISO(s)).replace('.', '');
+export const monthName = (s: string) => f({ month: 'long' }).format(fromISO(s));
 export const shortMonth = (s: string) => sm.format(fromISO(s)).replace('.', '').replace(' de ', ' ');
 export const monthYear = (s: string) => my.format(fromISO(s));
 

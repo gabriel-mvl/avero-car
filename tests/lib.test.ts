@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, daysBetween } from '../src/lib/dates';
 import { parseNum, showPlate } from '../src/lib/format';
-import { allStatus, consumption, costs, currentReading, kmPerDay, status } from '../src/lib/calc';
+import { allStatus, consumption, costs, estimateKm, monthly, currentReading, kmPerDay, status } from '../src/lib/calc';
 import type { Data, Entry, Plan } from '../src/lib/types';
 
 const car = { name: 'Onix', plate: 'ABC1D23', startKm: 80000, startDate: '2026-01-01' };
@@ -71,5 +71,19 @@ describe('uso', () => {
       { id: '3', type: 'despesa', date: '2025-01-02', cost: 999 },
     ]);
     expect(costs(d, '2026-06-20')).toEqual({ month: 100, year: 500, perKm: 0.5 });
+  });
+});
+
+describe('gráficos e estimativas', () => {
+  it('monta 12 meses terminando no atual, mesmo em dia 31', () => {
+    const m = monthly([{ id: '1', type: 'despesa', date: '2026-02-10', cost: 50 }, { id: '2', type: 'despesa', date: '2025-12-31', cost: 9 }], '2026-12-31');
+    expect(m).toHaveLength(12);
+    expect(m[0].month).toBe('2026-01');
+    expect(m[1]).toMatchObject({ month: '2026-02', total: 50 });
+    expect(m.reduce((s, x) => s + x.total, 0)).toBe(50);
+  });
+  it('estima a km de uma data passada', () => {
+    expect(estimateKm(mk(), '2025-12-22', '2026-01-01')).toBe(79700);
+    expect(estimateKm(mk(), '2000-01-01', '2026-01-01')).toBe(0);
   });
 });

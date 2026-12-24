@@ -5,8 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Avero, caderno do carro</title>
   <meta name="description" content="Revisões, manutenção, abastecimentos e informações do seu carro." />
-  <meta name="theme-color" content="#f3f5f5" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#121516" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f6f7f6" />
+  <script>
+    // Antes de pintar a tela, para não piscar no tema errado.
+    (function () {
+      var t = null; try { t = localStorage.getItem('theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+      document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0b0d0d' : '#f6f7f6';
+    })();
+  </script>
   <meta name="color-scheme" content="light dark" />
   <meta name="apple-mobile-web-app-title" content="Avero" />
   <meta name="format-detection" content="telephone=no" />

@@ -1,86 +1,64 @@
 import { useState } from 'preact/hooks';
+import { CalendarPlus, Pencil, Plus } from 'lucide-preact';
 import { data, deliver, remove, save, uid, useData } from '../lib/store';
 import { allStatus, byDateDesc, currentReading, status, type Status } from '../lib/calc';
-import { addMonths, longDate, shortMonth, span, today } from '../lib/dates';
-import { int, km } from '../lib/format';
-import { Choice, Field, KmField, Top, attempt, toast } from '../ui';
+import { addMonths, longDate, today } from '../lib/dates';
+import { km } from '../lib/format';
+import { Choice, Field, KmField, Progress, Top, attempt, lateWord, left, toast } from '../ui';
 import { back, leave, swap } from '../router';
 import { icsFile } from '../lib/ics';
 import type { Plan } from '../lib/types';
-import { EntryRow } from './Entries';
-import { left } from './Home';
+import { FutureNode, Node, PastNode } from './Timeline';
+import { doneLink } from './Home';
 
-const every = (p: Plan) => [p.everyKm && km(p.everyKm), p.everyMonths && (p.everyMonths === 1 ? '1 mês' : p.everyMonths % 12 ? `${p.everyMonths} meses` : span(p.everyMonths / 12 * 365.25).replace(/^12 meses$/, '1 ano'))].filter(Boolean).join(' ou ');
-const when = (s: Status) => s.state === 'falta' ? (every(s.plan) ? `A cada ${every(s.plan)}` : 'Sem data')
-  : s.by === 'data' ? longDate(s.dueDate!) : s.kmLeft! > 0 ? `Aos ${km(s.dueKm!)}, cerca de ${shortMonth(s.etaDate!)}` : `Era aos ${km(s.dueKm!)}`;
-
-function Group({ title, list, note }: { title: string; list: Status[]; note?: string }) {
-  if (!list.length) return null;
-  return (
-    <section><h2>{title}</h2>{note && <p class="sub">{note}</p>}
-      <div class="rows">{list.map((s) => (
-        <a class="row" key={s.plan.id} href={`#/plano/${s.plan.id}${s.state === 'falta' ? '/editar' : ''}`}>
-          <span class="main"><b>{s.plan.name}</b><small>{when(s)}</small></span>
-          <span class={`end num ${s.state}`}>{s.state === 'vencido' ? <><i>passou</i> {left(s)}</> : left(s)}</span>
-        </a>))}</div>
-    </section>
-  );
-}
+const months = (n: number) => (n % 12 ? `${n} ${n === 1 ? 'mês' : 'meses'}` : `${n / 12} ${n === 12 ? 'ano' : 'anos'}`);
+export const every = (p: Plan) => [p.everyKm && km(p.everyKm), p.everyMonths && months(p.everyMonths)].filter(Boolean).join(' ou ');
 
 export function PlanList() {
-  const d = useData(); const all = allStatus(d, today());
-  const by = (...st: string[]) => all.filter((s) => st.includes(s.state));
+  const all = allStatus(useData(), today());
+  const Group = ({ title, rule }: { title: string; rule: Plan['rule'] }) => {
+    const l = all.filter((s) => s.plan.rule === rule);
+    return l.length ? <section><h2>{title}</h2><div class="rows">{l.map((s) => (
+      <a class="row" key={s.plan.id} href={'#/plano/' + s.plan.id}><span class="main"><b>{s.plan.name}</b><small>{every(s.plan) ? `A cada ${every(s.plan)}` : 'Não repete'}</small></span>
+        <span class={`end ${s.state}`}>{lateWord(s)}{left(s)}</span></a>))}</div></section> : null;
+  };
   return (
     <main class="page">
-      <header class="head"><h1>Plano</h1><a class="link" href="#/plano/novo">Novo item</a></header>
-      <Group title="Vencidos" list={by('vencido')} />
-      <Group title="Em breve" list={by('perto')} />
-      <Group title="Em dia" list={by('ok')} />
-      <Group title="Falta informar" list={by('falta')} note="Toque em cada item e diga quando foi a última vez. Os intervalos são comuns no mercado: confira os do manual do seu carro." />
-      {!all.length && <p class="lead">Nenhum item no plano. Crie o primeiro, como óleo, pneus ou IPVA.</p>}
+      <Top title="Plano de manutenção" to="/carro"><a class="icon" href="#/plano/novo" aria-label="Novo item"><Plus /></a></Top>
+      {all.some((s) => s.state === 'falta') && <div class="actions"><a class="primary" href="#/comecar">Preencher o que falta</a></div>}
+      <Group title="Por uso" rule="uso" /><Group title="Por data" rule="data" />
+      {all.length ? <p class="fine">Os intervalos iniciais são comuns no mercado. Confira os do manual do seu carro.</p>
+        : <p class="lead">Nenhum item no plano. Toque em + para criar o primeiro.</p>}
     </main>
   );
 }
 
-function Road({ s }: { s: Status }) {
-  const useKm = s.by === 'km';
-  const a = useKm ? s.last?.km : s.last?.date; if (a == null) return null;
-  const total = useKm ? s.dueKm! - (a as number) : (Date.parse(s.dueDate!) - Date.parse(a as string)) / 864e5;
-  const pct = Math.max(0, Math.min(1, 1 - (useKm ? s.kmLeft! : s.daysLeft!) / total)) * 100;
-  return (
-    <div class="road" aria-hidden="true">
-      <div class="lane"><i style={{ width: pct + '%' }} /><b style={{ left: pct + '%' }} /></div>
-      <p><span>{useKm ? int(a as number) : longDate(a as string)}</span><span>{useKm ? int(s.dueKm!) : longDate(s.dueDate!)}</span></p>
-    </div>
-  );
-}
+const dueText = (s: Status) => s.state === 'vencido' ? `O limite era ${[s.dueKm != null && km(s.dueKm), s.dueDate && longDate(s.dueDate)].filter(Boolean).join(' ou ')}.` : (s.dueKm != null && s.dueDate ? `Vence aos ${km(s.dueKm)} ou em ${longDate(s.dueDate)}, o que vier primeiro.`
+  : s.dueKm != null ? `Vence aos ${km(s.dueKm)}.` : `Vence em ${longDate(s.dueDate!)}.`) + (s.by === 'km' && s.kmLeft! > 0 ? ` No seu ritmo, por volta de ${longDate(s.etaDate!)}.` : '');
 
 export function PlanItem({ id }: { id: string }) {
   const d = useData(); const p = d.plans.find((x) => x.id === id);
-  if (!p) return <main class="page"><Top title="Item não encontrado" to="/plano" /></main>;
-  const s = status(p, d, today());
+  if (!p) return <main class="page"><Top title="Item não encontrado" to="/linha" /></main>;
+  const s = status(p, d, today()), falta = s.state === 'falta';
   const past = d.entries.filter((e) => e.planIds?.includes(id)).sort(byDateDesc);
-  const both = s.dueKm != null && s.dueDate;
-  const date = s.etaDate;
-  const doneBtn = p.rule === 'uso' ? 'Registrar troca ou serviço' : 'Marcar como pago ou renovado';
+  const base = p.baseDate || p.baseKm != null;
   return (
     <main class="page">
-      <Top title={p.name} to="/plano"><a class="link" href={`#/plano/${id}/editar`}>Editar</a></Top>
-      {s.state === 'falta' ? <p class="lead">Ainda não há data ou quilometragem para calcular o próximo vencimento.</p> : <>
-        <div class={`big ${s.state}`}><small>{s.state === 'vencido' ? 'Passou' : 'Faltam'}</small><strong class="num">{left(s)}</strong></div>
-        <Road s={s} />
-        <p class="lead">{both ? <>Vence aos {km(s.dueKm!)} ou em {longDate(s.dueDate!)}, o que vier primeiro.</> : s.dueKm != null ? <>Vence aos {km(s.dueKm)}.</> : <>Vence em {longDate(s.dueDate!)}.</>}
-          {s.by === 'km' && s.kmLeft! > 0 && <> No seu ritmo, por volta de {longDate(date!)}.</>}</p>
-      </>}
+      <Top title={p.name} to="/linha"><a class="icon" href={`#/plano/${id}/editar`} aria-label="Editar item"><Pencil /></a></Top>
+      {falta ? <p class="lead">Falta saber quando foi a última vez para calcular a próxima.</p> : <section class={`next flat ${s.state}`}>
+        <p class="amount">{s.state !== 'vencido' ? 'Faltam' : s.by === 'km' ? 'Passou' : 'Venceu há'}<strong>{left(s)}</strong></p><Progress s={s} /><p class="sub">{dueText(s)}</p></section>}
       <div class="actions">
-        {s.state === 'falta' ? <a class="primary" href={`#/plano/${id}/editar`}>Informar última vez</a>
-          : <a class="primary" href={`#/novo/${p.rule === 'uso' ? 'servico' : 'despesa'}/${id}`}>{doneBtn}</a>}
-        {s.state !== 'falta' && s.state !== 'vencido' && (
-          <button class="secondary" onClick={() => deliver(icsFile(id, `${p.name}: ${data.car!.name}`, date!, s.by === 'km' ? `Previsto para ${km(s.dueKm!)}. Data estimada pelo seu ritmo de uso.` : 'Vencimento anotado no Avero.'))}>
-            Lembrar no calendário</button>)}
+        {falta ? <a class="primary" href={`#/plano/${id}/editar`}>Informar</a> : <a class="primary" href={doneLink(s)}>{p.rule === 'uso' ? 'Marcar como feito' : 'Marcar como pago'}</a>}
+        {!falta && s.state !== 'vencido' && <button class="secondary" onClick={() => deliver(icsFile(id, `${p.name}: ${data.car!.name}`, s.etaDate!, s.by === 'km' ? `Previsto para ${km(s.dueKm!)}. Data estimada pelo seu ritmo de uso.` : 'Vencimento anotado no Avero.'))}><CalendarPlus aria-hidden="true" />Lembrar no calendário</button>}
       </div>
-      <section><h2>Histórico</h2>
-        {past.length ? <div class="rows">{past.map((e) => <EntryRow e={e} key={e.id} />)}</div> : <p class="sub">Nenhum registro deste item ainda.</p>}</section>
+      <section><h2>Linha deste item</h2>
+        <ol class="tl">
+          {!falta && s.state !== 'vencido' && <FutureNode s={s} />}
+          <Node kind="now slim" a="Hoje"><b>{km(currentReading(d).km)}</b></Node>
+          {past.map((e) => <PastNode e={e} key={e.id} />)}
+          {base && <Node kind="past origin"><b>Última vez informada</b><small>{[p.baseDate && longDate(p.baseDate), p.baseKm != null && km(p.baseKm)].filter(Boolean).join(', ')}</small></Node>}
+          {!past.length && !base && <Node kind="past origin"><b>Nenhum registro ainda</b></Node>}
+        </ol></section>
     </main>
   );
 }
@@ -99,14 +77,14 @@ export function PlanEdit({ id }: { id?: string }) {
 
   const submit = async (e: Event) => {
     e.preventDefault();
-    const months = Number(em.replace(/\D/g, '')) || undefined;
+    const rep = Number(em.replace(/\D/g, '')) || undefined;
     if (!name.trim()) return setErr('Dê um nome ao item.');
-    if (rule === 'uso' && !ek && !months) return setErr('Informe um intervalo em km, em meses ou os dois.');
+    if (rule === 'uso' && !ek && !rep) return setErr('Informe um intervalo em km, em meses ou os dois.');
     if (rule === 'uso' && bk != null && !bd && !ek) return setErr('Este item vence por tempo. Informe a data da última vez.');
-    if (rule === 'uso' && bd && bk == null && !months) return setErr('Este item vence por km. Informe a quilometragem da última vez.');
-    const next: Plan = { id: p?.id ?? uid(), name: name.trim(), rule, everyMonths: months,
+    if (rule === 'uso' && bd && bk == null && !rep) return setErr('Este item vence por km. Informe a quilometragem da última vez.');
+    const next: Plan = { id: p?.id ?? uid(), name: name.trim(), rule, everyMonths: rep,
       ...(rule === 'uso' ? { everyKm: ek || undefined, baseKm: bk, baseDate: bd || undefined } : { dueDate: due || undefined }) };
-    if (await attempt(() => save('plans', next))) { toast('Item salvo.'); p ? back('/plano') : swap('/plano/' + next.id); }
+    if (await attempt(() => save('plans', next))) { toast('Item salvo.'); p ? back('/plano/' + p.id) : swap('/plano/' + next.id); }
   };
   const del = async () => {
     if (!p) return;

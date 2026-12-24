@@ -1,57 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Camera, Pencil } from 'lucide-preact';
 import { data, getFile, prepareFile, putFile, remove, save, uid, useData } from '../lib/store';
 import { byDateDesc, consumption, readings } from '../lib/calc';
-import { longDate, monthYear, shortDate, today } from '../lib/dates';
-import { brl, dec1, dec2, fold, km, parseNum } from '../lib/format';
+import { longDate, shortDate, today } from '../lib/dates';
+import { brl, dec1, dec2, km, parseNum } from '../lib/format';
 import type { Entry, EntryType, StoredFile } from '../lib/types';
 import { Area, Choice, Field, KmField, Switch, Top, attempt, toast } from '../ui';
 import { back, leave } from '../router';
 import { advance } from './Plan';
 
-const names: Record<EntryType, string> = { servico: 'Serviço', combustivel: 'Abastecimento', despesa: 'Despesa', km: 'Quilometragem' };
+export const names: Record<EntryType, string> = { servico: 'Serviço', combustivel: 'Abastecimento', despesa: 'Despesa', km: 'Quilometragem' };
 
 export function titleOf(e: Entry): string {
   if (e.title) return e.title;
   if (e.type === 'combustivel') return e.fuel || 'Abastecimento';
   const p = e.planIds?.map((i) => data.plans.find((x) => x.id === i)?.name).filter(Boolean) ?? [];
   return p.length > 2 ? `${p[0]} e mais ${p.length - 1}` : p.join(' e ') || names[e.type];
-}
-
-export function EntryRow({ e, extra }: { e: Entry; extra?: string }) {
-  const sub = [shortDate(e.date), e.type !== 'km' && e.km != null && km(e.km), e.type === 'combustivel' && e.liters && `${dec1(e.liters)} l`, extra, e.place].filter(Boolean).join(', ');
-  return (
-    <a class="row" href={'#/registro/' + e.id}>
-      <span class="main"><b>{titleOf(e)}</b><small>{sub}</small></span>
-      <span class="end num">{e.type === 'km' ? km(e.km!) : e.cost ? brl(e.cost) : ''}</span>
-    </a>
-  );
-}
-
-type Filter = 'todos' | EntryType;
-export function History() {
-  const d = useData();
-  const [q, setQ] = useState(''); const [f, setF] = useState<Filter>('todos');
-  const cons = useMemo(() => consumption(d.entries).per, [d.entries]);
-  const list = d.entries.filter((e) => (f === 'todos' || e.type === f) &&
-    (!q || fold([titleOf(e), e.place, e.notes, ...(e.planIds ?? []).map((i) => d.plans.find((p) => p.id === i)?.name)].join(' ')).includes(fold(q.trim())))).sort(byDateDesc);
-  const groups = new Map<string, Entry[]>();
-  for (const e of list) { const m = e.date.slice(0, 7); groups.set(m, [...(groups.get(m) ?? []), e]); }
-  const months = [...groups];
-  return (
-    <main class="page">
-      <header class="head"><h1>Histórico</h1></header>
-      {d.entries.length > 0 && <>
-        <input class="search" type="search" aria-label="Buscar no histórico" placeholder="Buscar peça, oficina, posto" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
-        <Choice label="Mostrar" value={f} set={setF} options={[['todos', 'Tudo'], ['servico', 'Serviços'], ['combustivel', 'Combustível'], ['despesa', 'Despesas']]} />
-      </>}
-      {months.map(([m, es]) => {
-        const sum = es.reduce((s, e) => s + (e.cost ?? 0), 0);
-        return <section key={m}><h2 class="split"><span>{monthYear(m + '-01')}</span>{sum > 0 && <span class="num">{brl(sum)}</span>}</h2>
-          <div class="rows">{es.map((e) => <EntryRow e={e} key={e.id} extra={cons.has(e.id) ? `${dec1(cons.get(e.id)!)} km/l` : undefined} />)}</div></section>;
-      })}
-      {!list.length && <p class="lead">{d.entries.length ? 'Nada encontrado com esse filtro.' : 'Tudo o que você anotar aparece aqui, do mais novo para o mais antigo. Toque em Anotar para começar.'}</p>}
-    </main>
-  );
 }
 
 function Files({ ids, drop }: { ids: string[]; drop?: (id: string) => void }) {
@@ -72,7 +37,7 @@ function Files({ ids, drop }: { ids: string[]; drop?: (id: string) => void }) {
 
 export function EntryView({ id }: { id: string }) {
   const d = useData(); const e = d.entries.find((x) => x.id === id);
-  if (!e) return <main class="page"><Top title="Registro não encontrado" to="/historico" /></main>;
+  if (!e) return <main class="page"><Top title="Registro não encontrado" to="/linha" /></main>;
   const plans = (e.planIds ?? []).map((i) => d.plans.find((p) => p.id === i)).filter((p) => !!p);
   const c = consumption(d.entries).per.get(id);
   const rows: [string, string | undefined][] = [
@@ -83,8 +48,8 @@ export function EntryView({ id }: { id: string }) {
   ];
   return (
     <main class="page">
-      <Top title={titleOf(e)} to="/historico"><a class="link" href={`#/registro/${id}/editar`}>Editar</a></Top>
-      {!!e.cost && <div class="big"><strong class="num">{brl(e.cost)}</strong></div>}
+      <Top title={titleOf(e)} to="/linha"><a class="icon" href={`#/registro/${id}/editar`} aria-label="Editar registro"><Pencil /></a></Top>
+      {!!e.cost && <div class="figure"><strong>{brl(e.cost)}</strong></div>}
       <dl class="rows figures">{rows.map(([k, v]) => v && <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {plans.length > 0 && <section><h2>Itens do plano</h2><div class="rows">{plans.map((p) => <a class="row" key={p.id} href={'#/plano/' + p.id}><span class="main"><b>{p.name}</b></span></a>)}</div></section>}
       {e.notes && <section><h2>Observações</h2><p class="notes">{e.notes}</p></section>}
@@ -94,109 +59,128 @@ export function EntryView({ id }: { id: string }) {
 }
 
 const num = (n?: number) => (n == null ? '' : String(n).replace('.', ','));
+const round = (n: number, p: number) => Math.round(n * p) / p;
+
+type Form = {
+  date: string; k?: number; cost: string; title: string; place: string; notes: string; items: string[];
+  liters: string; ppl: string; fuel: string; full: boolean; files: string[];
+};
+const drafts = {
+  get(k: string): Form | undefined { try { return JSON.parse(sessionStorage.getItem('draft:' + k) ?? 'null') ?? undefined; } catch { return undefined; } },
+  set(k: string, f: Form) { try { sessionStorage.setItem('draft:' + k, JSON.stringify(f)); } catch { /* sem rascunho */ } },
+  drop(k: string) { try { sessionStorage.removeItem('draft:' + k); } catch { /* idem */ } },
+};
 
 export function EntryForm({ type: t, id, planId }: { type?: EntryType; id?: string; planId?: string }) {
   const old = data.entries.find((e) => e.id === id);
   const type: EntryType = old?.type ?? (t && t in names ? t : 'servico');
-  const lastFuel = data.entries.filter((e) => e.type === 'combustivel').sort(byDateDesc)[0];
-  const [date, setDate] = useState(old?.date ?? today());
-  const [k, setK] = useState(old?.km);
-  const [cost, setCost] = useState(num(old?.cost));
-  const [title, setTitle] = useState(old?.title ?? '');
-  const [place, setPlace] = useState(old?.place ?? '');
-  const [notes, setNotes] = useState(old?.notes ?? '');
-  const [items, setItems] = useState<string[]>(old?.planIds ?? (planId ? [planId] : []));
-  const [liters, setLiters] = useState(num(old?.liters));
-  const [ppl, setPpl] = useState(old?.liters && old.cost ? num(Math.round(old.cost / old.liters * 1000) / 1000) : '');
-  const [fuel, setFuel] = useState(old?.fuel ?? lastFuel?.fuel ?? 'Gasolina');
-  const [full, setFull] = useState(old?.full ?? true);
-  const [files, setFiles] = useState<string[]>(old?.fileIds ?? []);
+  const key = id ?? [type, planId].filter(Boolean).join(':');
+  const fresh = (): Form => {
+    const lastFuel = data.entries.filter((e) => e.type === 'combustivel').sort(byDateDesc)[0];
+    return { date: old?.date ?? today(), k: old?.km, cost: num(old?.cost), title: old?.title ?? '', place: old?.place ?? '', notes: old?.notes ?? '',
+      items: old?.planIds ?? (planId ? [planId] : []), liters: num(old?.liters), ppl: old?.liters && old.cost ? num(round(old.cost / old.liters, 1000)) : '',
+      fuel: old?.fuel ?? lastFuel?.fuel ?? 'Gasolina', full: old?.full ?? true, files: old?.fileIds ?? [] };
+  };
+  const [draft, setDraft] = useState(() => drafts.get(key));
+  const [f, setF] = useState<Form>(() => draft ?? fresh());
+  const [err, setErr] = useState<{ at: string; text: string }>();
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null), form = useRef<HTMLFormElement>(null);
+  // O rascunho fica guardado até salvar ou descartar: um gesto de voltar não perde nada.
+  const change = (p: Partial<Form>) => { setF((x) => { const n = { ...x, ...p }; drafts.set(key, n); return n; }); setErr(undefined); };
+  const at = (n: string) => (err?.at === n ? err.text : undefined);
+  useEffect(() => { if (err) form.current?.querySelector<HTMLElement>('[aria-invalid=true], .error')?.focus(); }, [err]);
 
   // Litros, preço e total: preencha dois e o terceiro sai sozinho.
-  const calc = (which: 'l' | 'p' | 't', v: string) => {
-    const L = parseNum(which === 'l' ? v : liters), P = parseNum(which === 'p' ? v : ppl), T = parseNum(which === 't' ? v : cost);
-    if (which === 'l') { setLiters(v); if (L && P) setCost(dec2(L * P)); else if (L && T) setPpl(num(Math.round(T / L * 1000) / 1000)); }
-    if (which === 'p') { setPpl(v); if (P && T) setLiters(num(Math.round(T / P * 100) / 100)); else if (P && L) setCost(dec2(L * P)); }
-    if (which === 't') { setCost(v); if (T && P) setLiters(num(Math.round(T / P * 100) / 100)); else if (T && L) setPpl(num(Math.round(T / L * 1000) / 1000)); }
+  const calc = (which: 'liters' | 'ppl' | 'cost', v: string) => {
+    const n = { ...f, [which]: v }, L = parseNum(n.liters), P = parseNum(n.ppl), T = parseNum(n.cost);
+    if (which === 'cost') { if (T && P) n.liters = num(round(T / P, 100)); else if (T && L) n.ppl = num(round(T / L, 1000)); }
+    if (which === 'ppl') { if (P && T) n.liters = num(round(T / P, 100)); else if (P && L) n.cost = dec2(L * P); }
+    if (which === 'liters') { if (L && P) n.cost = dec2(L * P); else if (L && T) n.ppl = num(round(T / L, 1000)); }
+    change(n);
   };
 
   const rs = readings({ ...data, entries: data.entries.filter((e) => e.id !== id) });
-  const before = rs.filter((r) => r.date <= date).at(-1), after = rs.find((r) => r.date > date);
-  const kmHint = k != null && String(k).length >= String(before?.km ?? 0).length && before && k < before.km ? `Em ${shortDate(before.date)} o carro já tinha ${km(before.km)}. Confira.`
-    : k != null && after && k > after.km ? `Em ${shortDate(after.date)} o carro tinha ${km(after.km)}. Confira.`
+  const before = rs.filter((r) => r.date <= f.date).at(-1), after = rs.find((r) => r.date > f.date);
+  const kmHint = f.k != null && before && f.k < before.km && String(f.k).length >= String(before.km).length ? `Em ${shortDate(before.date)} o carro já tinha ${km(before.km)}. Confira.`
+    : f.k != null && after && f.k > after.km ? `Em ${shortDate(after.date)} o carro tinha ${km(after.km)}. Confira.`
     : before ? `Última leitura: ${km(before.km)}` : undefined;
-
-  const plans = data.plans.filter((p) => type === 'servico' ? p.rule === 'uso' : p.rule === 'data').sort((a, b) => a.name.localeCompare(b.name));
+  const plans = data.plans.filter((p) => (type === 'servico' ? p.rule === 'uso' : p.rule === 'data')).sort((a, b) => a.id.localeCompare(b.id));
   const places = [...new Set(data.entries.filter((e) => e.type === type && e.place).map((e) => e.place!))];
 
   const attach = async (l: FileList | null) => {
     if (!l?.length) return;
     setBusy(true);
-    await attempt(async () => { for (const f of l) { const s = await prepareFile(f); await putFile(s); setFiles((x) => [...x, s.id]); } });
-    setBusy(false);
+    const ids: string[] = [];
+    await attempt(async () => { for (const x of l) { const s = await prepareFile(x); await putFile(s); ids.push(s.id); } });
+    change({ files: [...f.files, ...ids] }); setBusy(false);
   };
   const submit = async (ev: Event) => {
     ev.preventDefault();
-    const c = parseNum(cost), L = parseNum(liters);
-    if (!date) return setErr('Informe a data.');
-    if (date > today()) return setErr('A data está no futuro. Para um vencimento, crie um item no plano.');
-    if (type === 'combustivel' && !L) return setErr('Informe os litros, ou o total e o preço por litro.');
-    if (type !== 'despesa' && k == null) return setErr('Informe a quilometragem. É ela que calcula a próxima vez.');
-    if (type === 'servico' && !items.length && !title.trim()) return setErr('Marque um item do plano ou descreva o serviço.');
-    if (type === 'despesa' && !c) return setErr('Informe o valor.');
-    if (type === 'despesa' && !items.length && !title.trim()) return setErr('Diga com o que foi a despesa.');
-    const e: Entry = { id: old?.id ?? uid(), type, date, km: k, cost: c, title: title.trim() || undefined, place: place.trim() || undefined,
-      notes: notes.trim() || undefined, planIds: items.length ? items : undefined, fileIds: files.length ? files : undefined,
-      ...(type === 'combustivel' ? { liters: L, fuel, full } : {}) };
+    const c = parseNum(f.cost), L = parseNum(f.liters), title = f.title.trim();
+    const bad = (n: string, text: string) => setErr({ at: n, text });
+    if (type !== 'despesa' && f.k == null) return bad('km', 'Informe a quilometragem. É ela que calcula a próxima vez.');
+    if (type === 'combustivel' && !L) return bad('liters', 'Informe os litros, ou o total e o preço.');
+    if (type === 'servico' && !f.items.length && !title) return bad('items', 'Marque o que foi feito ou descreva o serviço.');
+    if (type === 'despesa' && !f.items.length && !title) return bad('items', 'Marque um item ou descreva a despesa.');
+    if (type === 'despesa' && !c) return bad('cost', 'Informe o valor.');
+    if (!f.date) return bad('date', 'Informe a data.');
+    if (f.date > today()) return bad('date', 'A data está no futuro. Para um vencimento, crie um item no plano.');
+    const e: Entry = { id: old?.id ?? uid(), type, date: f.date, km: f.k, cost: c, title: title || undefined, place: f.place.trim() || undefined,
+      notes: f.notes.trim() || undefined, planIds: f.items.length ? f.items : undefined, fileIds: f.files.length ? f.files : undefined,
+      ...(type === 'combustivel' ? { liters: L, fuel: f.fuel, full: f.full } : {}) };
+    setBusy(true);
     const ok = await attempt(async () => {
       await save('entries', e);
       if (type === 'despesa') {
-        const fresh = items.filter((i) => !old?.planIds?.includes(i)).map((i) => data.plans.find((p) => p.id === i)).filter((p) => !!p);
-        if (fresh.length) await save('plans', ...fresh.map(advance));
+        const paid = f.items.filter((i) => !old?.planIds?.includes(i)).map((i) => data.plans.find((p) => p.id === i)).filter((p) => !!p);
+        if (paid.length) await save('plans', ...paid.map(advance));
       }
     });
-    if (ok) { toast(old ? 'Registro atualizado.' : 'Anotado.'); back(old ? '/registro/' + e.id : '/'); }
+    setBusy(false);
+    if (ok) { drafts.drop(key); toast(old ? 'Registro atualizado.' : 'Anotado.'); back(old ? '/registro/' + e.id : '/'); }
   };
   const del = async () => {
-    if (old && await attempt(() => remove('entries', old.id))) { leave(old.id, '/historico'); toast('Registro apagado.', 'Desfazer', () => attempt(() => save('entries', old))); }
+    if (old && await attempt(() => remove('entries', old.id))) { drafts.drop(key); leave(old.id, '/linha'); toast('Registro apagado.', 'Desfazer', () => attempt(() => save('entries', old))); }
   };
+
+  const kmField = <KmField label="Quilometragem no painel" value={f.k} set={(k) => change({ k })} hint={kmHint} error={at('km')} />;
+  const date = <Field label="Data" type="date" max={today()} value={f.date} set={(v) => change({ date: v })} error={at('date')} />;
+  const place = <><Field label={type === 'combustivel' ? 'Posto' : type === 'servico' ? 'Oficina' : 'Local'} value={f.place} set={(v) => change({ place: v })} list="places" maxLength={60} />
+    <datalist id="places">{places.map((p) => <option value={p} key={p} />)}</datalist></>;
+  const files = <>{f.files.length > 0 && <Files ids={f.files} drop={(x) => change({ files: f.files.filter((i) => i !== x) })} />}
+    <button type="button" class="secondary" disabled={busy} onClick={() => input.current!.click()}><Camera aria-hidden="true" />{f.files.length ? 'Anexar outra' : 'Anexar foto ou nota'}</button>
+    <input ref={input} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { attach(e.currentTarget.files); e.currentTarget.value = ''; }} /></>;
+  const notes = <Area label="Observações" value={f.notes} set={(v) => change({ notes: v })} />;
+  const More = (c: ComponentChildren) => <details open={!!(old && (f.place || f.notes || f.files.length))}><summary>Mais detalhes</summary><div>{c}</div></details>;
+  const items = plans.length > 0 && (
+    <fieldset class="checks"><legend>{type === 'servico' ? 'O que foi feito?' : 'É de um destes?'}</legend>
+      <div>{plans.map((p) => <label key={p.id}><input type="checkbox" checked={f.items.includes(p.id)}
+        onChange={(e) => change({ items: e.currentTarget.checked ? [...f.items, p.id] : f.items.filter((i) => i !== p.id) })} /><span>{p.name}</span></label>)}</div>
+      {at('items') && <p class="error" tabIndex={-1} role="alert">{at('items')}</p>}</fieldset>);
+  const title = <Field label={f.items.length ? 'Descrição (opcional)' : plans.length ? 'Ou descreva' : 'Descrição'} value={f.title} set={(v) => change({ title: v })} maxLength={80}
+    placeholder={type === 'servico' ? 'Amortecedor dianteiro' : 'Lavagem completa'} />;
+  const cost = <Field label={type === 'servico' ? 'Valor (opcional)' : 'Valor'} pre="R$" inputMode="decimal" value={f.cost} set={(v) => change({ cost: v })} error={at('cost')} />;
 
   return (
     <main class="page">
       <Top title={old ? 'Editar registro' : names[type]} to="/" />
-      <form onSubmit={submit} noValidate>
+      {draft && <p class="draft"><span>Rascunho recuperado.</span><button class="link" onClick={() => { drafts.drop(key); setDraft(undefined); setErr(undefined); setF(fresh()); }}>Descartar</button></p>}
+      <form ref={form} onSubmit={submit} noValidate>
         {type === 'combustivel' && <>
-          <KmField label="Quilometragem no painel" value={k} set={setK} hint={kmHint} />
+          {kmField}
           <div class="trio">
-            <Field label="Total" pre="R$" inputMode="decimal" value={cost} set={(v) => calc('t', v)} />
-            <Field label="Preço por litro" pre="R$" inputMode="decimal" value={ppl} set={(v) => calc('p', v)} />
-            <Field label="Litros" unit="l" inputMode="decimal" value={liters} set={(v) => calc('l', v)} />
+            <Field label="Total" pre="R$" inputMode="decimal" value={f.cost} set={(v) => calc('cost', v)} />
+            <Field label="Preço por litro" pre="R$" inputMode="decimal" value={f.ppl} set={(v) => calc('ppl', v)} />
+            <Field label="Litros" inputMode="decimal" value={f.liters} set={(v) => calc('liters', v)} error={at('liters')} />
           </div>
-          <Choice label="Combustível" value={fuel} set={setFuel} options={['Gasolina', 'Etanol', 'Diesel', 'GNV'].map((x) => [x, x])} />
-          <Switch label="Completei o tanque" checked={full} set={setFull} />
+          <Choice label="Combustível" value={f.fuel} set={(v) => change({ fuel: v })} options={['Gasolina', 'Etanol', 'Diesel', 'GNV'].map((x) => [x, x])} />
+          <Switch label="Completei o tanque" checked={f.full} set={(v) => change({ full: v })} />
+          {date}{More(<>{place}{notes}{files}</>)}
         </>}
-        {type !== 'combustivel' && type !== 'km' && plans.length > 0 && (
-          <fieldset class="checks"><legend>{type === 'servico' ? 'O que foi feito' : 'É de um destes?'}</legend>
-            <div>{plans.map((p) => <label key={p.id}><input type="checkbox" checked={items.includes(p.id)}
-              onChange={(e) => setItems(e.currentTarget.checked ? [...items, p.id] : items.filter((i) => i !== p.id))} /><span>{p.name}</span></label>)}</div></fieldset>)}
-        {(type === 'servico' || type === 'despesa') && <Field label={items.length ? 'Descrição (opcional)' : 'Descrição'} value={title} set={setTitle} maxLength={80}
-          placeholder={type === 'servico' ? 'Troca do amortecedor dianteiro' : 'Lavagem completa'} />}
-        {type === 'despesa' && <Field label="Valor" pre="R$" inputMode="decimal" value={cost} set={setCost} />}
-        {(type === 'servico' || type === 'km') && <KmField label="Quilometragem no painel" value={k} set={setK} hint={kmHint} />}
-        {type === 'servico' && <Field label="Valor (opcional)" pre="R$" inputMode="decimal" value={cost} set={setCost} />}
-        <Field label="Data" type="date" max={today()} value={date} set={setDate} />
-        {type !== 'km' && <>
-          <Field label={type === 'combustivel' ? 'Posto (opcional)' : type === 'servico' ? 'Oficina (opcional)' : 'Local (opcional)'} value={place} set={setPlace} list="places" maxLength={60} />
-          <datalist id="places">{places.map((p) => <option value={p} key={p} />)}</datalist>
-          <Area label="Observações (opcional)" value={notes} set={setNotes} />
-          {files.length > 0 && <Files ids={files} drop={(x) => setFiles(files.filter((i) => i !== x))} />}
-          <button type="button" class="secondary" disabled={busy} onClick={() => input.current!.click()}>{busy ? 'Guardando anexo' : 'Anexar foto ou nota'}</button>
-          <input ref={input} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { attach(e.currentTarget.files); e.currentTarget.value = ''; }} />
-        </>}
-        {err && <p class="error" role="alert">{err}</p>}
+        {type === 'servico' && <>{items}{title}{kmField}{date}{cost}{files}{More(<>{place}{notes}</>)}</>}
+        {type === 'despesa' && <>{items}{title}{cost}{date}{More(<>{kmField}{place}{notes}{files}</>)}</>}
+        {type === 'km' && <>{kmField}{date}</>}
         <button class="primary" disabled={busy}>Salvar</button>
         {old && <button type="button" class="danger" onClick={del}>Apagar registro</button>}
       </form>

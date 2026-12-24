@@ -55,6 +55,7 @@ export const putFile = (f: StoredFile) => db.put('files', f);
 /** Remove anexos que nenhum registro usa mais. Roda ao abrir, depois que "Desfazer" já expirou. */
 export async function sweepFiles() {
   const used = new Set(data.entries.flatMap((e) => e.fileIds ?? []));
+  if (data.car?.photoId) used.add(data.car.photoId);
   for (const id of await db.getAllKeys('files')) if (!used.has(id as string)) await db.delete('files', id);
 }
 

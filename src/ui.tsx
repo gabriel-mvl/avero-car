@@ -1,7 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { back } from './router';
-import { digits, int, isOldPlate, showPlate } from './lib/format';
+import { digits, int, isOldPlate, km, showPlate } from './lib/format';
+import { daysBetween, span } from './lib/dates';
+import type { Status } from './lib/calc';
+import { ChevronLeft, X } from 'lucide-preact';
 
 /* Aviso com "Desfazer" */
 type Toast = { text: string; action?: string; run?: () => void; sticky?: boolean };
@@ -25,7 +28,7 @@ export function Toaster() {
 
 /** Executa algo que grava dados e avisa se o aparelho recusar (memória cheia, modo privado). */
 export async function attempt(f: () => Promise<unknown>): Promise<boolean> {
-  try { await f(); return true; }
+  try { await f(); navigator.vibrate?.(12); return true; }
   catch (e) {
     console.error(e);
     toast((e as Error).name === 'QuotaExceededError' ? 'Sem espaço no aparelho. Nada foi salvo.' : 'Não foi possível salvar. Tente de novo.');
@@ -33,14 +36,14 @@ export async function attempt(f: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
+export const H1 = ({ children }: { children: ComponentChildren }) => <h1 tabIndex={-1}>{children}</h1>;
+
 export function Top({ title, to, children }: { title: string; to: string; children?: ComponentChildren }) {
   return (
     <header class="top">
-      <button class="icon" aria-label="Voltar" onClick={() => back(to)}>
-        <svg viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7" /></svg>
-      </button>
-      <h1>{title}</h1>
+      <button class="icon" aria-label="Voltar" onClick={() => back(to)}><ChevronLeft /></button>
       {children}
+      <H1>{title}</H1>
     </header>
   );
 }
@@ -48,10 +51,43 @@ export function Top({ title, to, children }: { title: string; to: string; childr
 export function Plate({ value }: { value: string }) {
   const old = isOldPlate(value);
   return (
-    <span class={old ? 'plate old' : 'plate'} aria-label={`Placa ${showPlate(value)}`}>
-      {!old && <i aria-hidden="true">BRASIL</i>}<b aria-hidden="true">{showPlate(value)}</b>
+    <span class={old ? 'plate old' : 'plate'} role="img" aria-label={`Placa ${showPlate(value)}`}>
+      {!old && <i>BRASIL</i>}<b>{showPlate(value)}</b>
     </span>
   );
+}
+
+/** Hodômetro: quando a quilometragem muda, só os dígitos que mudaram rolam. */
+export function Odometer({ value }: { value: number }) {
+  const s = int(value);
+  return (
+    <span class="odo-n" role="img" aria-label={`${s} quilômetros`}>
+      {[...s].map((c, i) => c === '.' ? <span key={`p${s.length - i}`}>.</span>
+        : <span class="digit" key={s.length - i}><span style={{ transform: `translateY(${-Number(c) * 10}%)` }}>{'0123456789'.split('').map((n) => <i key={n}>{n}</i>)}</span></span>)}
+    </span>
+  );
+}
+
+/** Quanto do intervalo já foi rodado. */
+export function Progress({ s }: { s: Status }) {
+  const p = progress(s);
+  return p == null ? null : <div class={`bar ${s.state}`} aria-hidden="true"><i style={{ transform: `scaleX(${p})` }} /></div>;
+}
+export function progress(s: Status) {
+  const km = s.by === 'km', from = km ? s.last?.km : s.last?.date;
+  if (from == null) return undefined;
+  const total = km ? s.dueKm! - (from as number) : daysBetween(from as string, s.dueDate!);
+  return Math.max(0, Math.min(1, 1 - (km ? s.kmLeft! : s.daysLeft!) / total));
+}
+
+/** "passou 300 km" ou "há 12 dias", para o que já venceu. */
+export const lateWord = (s: Status) => (s.state !== 'vencido' ? '' : s.by === 'km' ? 'passou ' : 'há ');
+
+/** Quanto falta (ou quanto passou), na unidade que vence primeiro. */
+export function left(s: Status) {
+  if (s.state === 'falta') return 'informar';
+  if (s.by === 'km') return s.kmLeft === 0 ? 'agora' : km(Math.abs(s.kmLeft!));
+  return s.daysLeft === 0 ? 'hoje' : span(Math.abs(s.daysLeft!));
 }
 
 type FieldProps = {
@@ -110,7 +146,7 @@ export function Sheet({ open, close, title, children }: { open: boolean; close: 
   }, [open]);
   return (
     <dialog ref={ref} class="sheet" aria-label={open ? title : undefined} onClose={close} onClick={(e) => { if (e.target === ref.current) close(); }}>
-      {open && <div class="sheet-in"><h2>{title}</h2>{children}</div>}
+      {open && <div class="sheet-in"><header><h2>{title}</h2><button type="button" class="icon" aria-label="Fechar" onClick={close}><X /></button></header>{children}</div>}
     </dialog>
   );
 }

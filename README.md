@@ -1,6 +1,6 @@
 # Avero
 
-Caderno do carro no celular: plano de manutenção, serviços, abastecimentos, despesas e informações importantes. É um PWA, funciona offline e guarda tudo no aparelho.
+Linha do tempo do carro no celular: o que já foi feito, o que vem a seguir, abastecimentos, gastos e informações importantes. É um PWA com modos claro e escuro, funciona offline e guarda tudo no aparelho.
 
 **Este repositório é público e não contém dados pessoais.** Os registros ficam no IndexedDB do navegador. Nunca envie um arquivo de backup (`avero-AAAA-MM-DD.json`) para cá.
 

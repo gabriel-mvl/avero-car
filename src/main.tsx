@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { registerSW } from 'virtual:pwa-register';
-import '@fontsource-variable/overpass/wght.css';
+import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import { App } from './App';
 import { load, sweepFiles } from './lib/store';

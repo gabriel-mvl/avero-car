@@ -108,3 +108,20 @@ export function costs(d: Data, today: string) {
     perKm: dist > 0 && daysBetween(r[0].date, r.at(-1)!.date) >= 90 ? sum(tracked) / dist : undefined,
   };
 }
+
+export const kindOf = (e: Entry) => (e.type === 'combustivel' ? 'Combustível' : e.type === 'servico' ? 'Manutenção' : 'Despesas');
+
+/** Total gasto em cada um dos últimos 12 meses, do mais antigo ao atual. */
+export function monthly(entries: Entry[], today: string) {
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = addMonths(today.slice(0, 7) + '-01', i - 11).slice(0, 7);
+    const list = entries.filter((e) => e.cost && e.date.startsWith(month)).sort(byDateDesc);
+    return { month, list, total: list.reduce((s, e) => s + e.cost!, 0) };
+  });
+}
+
+/** Quilometragem provável numa data passada, pelo ritmo de uso. Nunca negativa. */
+export function estimateKm(d: Data, date: string, today: string) {
+  const now = currentReading(d).km;
+  return Math.max(0, Math.round((now - Math.max(0, daysBetween(date, today)) * kmPerDay(d, today)) / 100) * 100);
+}

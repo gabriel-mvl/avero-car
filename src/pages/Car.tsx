@@ -1,32 +1,46 @@
-import { useRef, useState } from 'preact/hooks';
-import { data, deliver, exportAll, readBackup, remove, restore, save, saveCar, uid, useData, type Backup } from '../lib/store';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Camera, ChevronRight, Copy, Pencil, Phone, Plus } from 'lucide-preact';
+import { data, deliver, exportAll, getFile, prepareFile, putFile, readBackup, remove, restore, save, saveCar, uid, useData, type Backup } from '../lib/store';
 import { ago, daysBetween, longDate, toISO, today } from '../lib/dates';
 import { normPlate } from '../lib/format';
 import type { Fact } from '../lib/types';
-import { Area, Choice, Field, KmField, Plate, Sheet, Switch, Top, attempt, toast } from '../ui';
+import { Area, Choice, Field, H1, KmField, Plate, Sheet, Switch, Top, attempt, toast } from '../ui';
+import { getTheme, setTheme, type Theme } from '../theme';
 import { back, leave } from '../router';
+
+export function usePhoto(id?: string) {
+  const [url, set] = useState<string>();
+  useEffect(() => {
+    let u: string | undefined, live = true;
+    set(undefined);
+    if (id) getFile(id).then((f) => { if (f && live) set(u = URL.createObjectURL(new Blob([f.data], { type: f.type }))); }).catch(console.error);
+    return () => { live = false; if (u) URL.revokeObjectURL(u); };
+  }, [id]);
+  return url;
+}
 
 export const byId = (a: Fact, b: Fact) => a.id.localeCompare(b.id);
 const copy = (f: Fact) => navigator.clipboard.writeText(f.value).then(() => toast(`${f.label} copiado.`), () => toast('Não foi possível copiar.'));
 const tel = (v: string) => 'tel:' + v.replace(/[^\d+*#]/g, '');
 
 export function FactRow({ f, edit }: { f: Fact; edit?: boolean }) {
+  const text = <><small>{f.label}</small><b class={f.value ? '' : 'blank'}>{f.value || 'Adicionar'}</b></>;
   return (
     <div class="row fact">
-      {edit || !f.value ? <a class="main" href={'#/carro/' + f.id}><small>{f.label}</small><b class={f.value ? '' : 'blank'}>{f.value || 'Adicionar'}</b></a>
-        : <span class="main"><small>{f.label}</small><b>{f.value}</b></span>}
-      {f.value && (f.kind === 'telefone' ? <a class="end link" href={tel(f.value)}>Ligar</a> : <button class="end link" onClick={() => copy(f)} aria-label={`Copiar ${f.label}`}>Copiar</button>)}
+      {edit || !f.value ? <a class="main" href={'#/carro/' + f.id}>{text}</a> : <span class="main">{text}</span>}
+      {f.value && (f.kind === 'telefone' ? <a class="icon" href={tel(f.value)} aria-label={`Ligar para ${f.label}`}><Phone /></a>
+        : <button class="icon" onClick={() => copy(f)} aria-label={`Copiar ${f.label}`}><Copy /></button>)}
     </div>
   );
 }
 
 export function CarPage() {
   const d = useData(); const car = d.car!;
-  const file = useRef<HTMLInputElement>(null);
+  const file = useRef<HTMLInputElement>(null), cam = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Backup>();
+  const [theme, setT] = useState<Theme>(getTheme);
+  const photo = usePhoto(car.photoId);
   const facts = [...d.facts].sort(byId);
-  const phones = facts.filter((f) => f.kind === 'telefone'), texts = facts.filter((f) => f.kind === 'texto');
-  const calls = phones.filter((f) => f.value);
   const old = d.entries.length > 0 && (!car.lastBackup || daysBetween(car.lastBackup, today()) > 30);
 
   const backup = () => attempt(async () => {
@@ -37,25 +51,29 @@ export function CarPage() {
     if (!f) return;
     try { setPending(readBackup(await f.text())); } catch (e) { toast((e as Error).message); }
   };
+  const shoot = (f?: File) => f && attempt(async () => { const s = await prepareFile(f); await putFile(s); await saveCar({ ...data.car!, photoId: s.id }); });
   return (
     <main class="page">
-      <header class="car-head"><div><h1>{car.name}</h1>{car.year && <p class="sub">{car.year}</p>}</div>{car.plate && <Plate value={car.plate} />}</header>
-      <a class="note" href="#/carro/editar">Editar carro</a>
+      <header class="head"><H1>Carro</H1><a class="icon" href="#/carro/editar" aria-label="Editar carro"><Pencil /></a></header>
+      <button class={photo ? 'photo' : 'photo none'} onClick={() => cam.current!.click()} aria-label={photo ? 'Trocar foto do carro' : 'Adicionar foto do carro'}>
+        {photo ? <img src={photo} alt="" /> : <span><Camera aria-hidden="true" />Adicionar uma foto</span>}</button>
+      <input ref={cam} type="file" accept="image/*" hidden onChange={(e) => { shoot(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+      <div class="head id"><div><h2>{car.name}</h2>{car.year && <p class="sub">{car.year}</p>}</div>{car.plate && <Plate value={car.plate} />}</div>
 
-      {calls.length > 0 && <section class="blue" aria-label="Telefones">{calls.map((f) => (
-        <div key={f.id}><a href={tel(f.value)}><b>{f.label}</b><span class="num">{f.value}</span></a><a class="edit" href={'#/carro/' + f.id}>Editar</a></div>))}</section>}
+      <div class="rows boxed"><a class="row" href="#/plano"><span class="main"><b>Plano de manutenção</b><small>{d.plans.length} itens acompanhados</small></span><ChevronRight aria-hidden="true" /></a></div>
 
-      <section><h2 class="split"><span>Ficha</span><a class="link" href="#/carro/novo">Nova informação</a></h2>
-        <div class="rows">{texts.map((f) => <FactRow f={f} edit key={f.id} />)}{phones.filter((f) => !f.value).map((f) => <FactRow f={f} edit key={f.id} />)}</div></section>
+      <section><h2 class="split"><span>Ficha</span><a class="icon" href="#/carro/novo" aria-label="Nova informação"><Plus /></a></h2>
+        <div class="rows">{facts.map((f) => <FactRow f={f} edit key={f.id} />)}</div></section>
+
+      <section><h2>Aparência</h2><Choice label="Tema" value={theme} set={(t) => { setTheme(t); setT(t); }} options={[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']]} /></section>
 
       <section><h2>Backup</h2>
-        <p class={old ? 'sub attention' : 'sub'}>{car.lastBackup ? `Último backup ${ago(car.lastBackup)}.` : 'Nenhum backup ainda.'} Seus dados ficam só neste aparelho. Se ele for perdido ou o app for apagado, o backup é a única cópia.</p>
-        <div class="actions"><button class="secondary" onClick={backup}>Fazer backup</button>
-          <button class="secondary" onClick={() => file.current!.click()}>Restaurar</button></div>
+        <p class={old ? 'sub attention' : 'sub'}>{car.lastBackup ? `Último backup ${ago(car.lastBackup)}.` : 'Nenhum backup ainda.'} Seus dados ficam só neste aparelho. Sem backup, perder o aparelho é perder tudo.</p>
+        <div class="pair"><button class="secondary" onClick={backup}>Fazer backup</button><button class="secondary" onClick={() => file.current!.click()}>Restaurar</button></div>
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { choose(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
       </section>
-      <Sheet open={!!pending} close={() => setPending(undefined)} title="Substituir tudo por este backup?">
-        {pending && <><p class="sub">O arquivo é de {longDate(toISO(new Date(pending.savedAt)))} e tem {pending.entries.length} registros. Os dados atuais, com {d.entries.length} registros, serão apagados.</p>
+      <Sheet open={!!pending} close={() => setPending(undefined)} title="Substituir tudo?">
+        {pending && <><p class="lead">O backup é de {longDate(toISO(new Date(pending.savedAt)))} e tem {pending.entries.length} registros. Os dados atuais, com {d.entries.length} registros, serão apagados.</p>
           <div class="actions"><button class="danger solid" onClick={() => attempt(async () => { await restore(pending); setPending(undefined); toast('Backup restaurado.'); })}>Substituir</button>
             <button class="secondary" onClick={() => setPending(undefined)}>Cancelar</button></div></>}
       </Sheet>
@@ -66,6 +84,7 @@ export function CarPage() {
 export function CarEdit() {
   const car = data.car!;
   const [name, setName] = useState(car.name); const [plate, setPlate] = useState(car.plate);
+  const photo = usePhoto(car.photoId);
   const [year, setYear] = useState(car.year ?? ''); const [k, setK] = useState<number | undefined>(car.startKm);
   const submit = async (e: Event) => {
     e.preventDefault();
@@ -80,6 +99,7 @@ export function CarEdit() {
         <Field label="Ano e versão" value={year} set={setYear} placeholder="2021 LTZ, flex" maxLength={40} />
         <KmField label={`Km em ${longDate(car.startDate)}`} value={k} set={setK} hint="Leitura inicial. Para o número de hoje, use Atualizar no Início." error={k == null ? 'Informe a quilometragem.' : undefined} />
         <button class="primary">Salvar</button>
+        {photo && <button type="button" class="danger" onClick={() => attempt(() => saveCar({ ...data.car!, photoId: undefined }))}>Remover foto</button>}
       </form></main>
   );
 }
