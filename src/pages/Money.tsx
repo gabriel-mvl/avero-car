@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks';
 import { useData } from '../lib/store';
-import { byDateDesc, consumption, costs, monthly, report } from '../lib/calc';
+import { byDateDesc, consumption, costs, monthly, range, report } from '../lib/calc';
 import { addMonths, longDate, mon, monthYear, shortDate, today } from '../lib/dates';
-import { brl, dec1, int } from '../lib/format';
+import { about, brl, dec1, int } from '../lib/format';
 import { H1 } from '../ui';
 import { titleOf } from './Entries';
 import { Metrics } from './Report';
@@ -43,7 +43,7 @@ export function Money() {
 }
 
 function Consumption() {
-  const d = useData(); const { per, average } = consumption(d.entries);
+  const d = useData(); const { per, average } = consumption(d.entries); const reach = range(d);
   const pts = d.entries.filter((e) => per.has(e.id)).sort(byDateDesc).slice(0, 12).reverse().map((e) => ({ e, v: per.get(e.id)! }));
   const [sel, setSel] = useState<string>();
   if (!pts.length) return <section><h2>Consumo</h2><p class="sub">Aparece a partir do segundo abastecimento com tanque cheio.</p></section>;
@@ -59,6 +59,9 @@ function Consumption() {
           {pts.map((p, i) => <button key={p.e.id} style={{ left: `${x(i)}%`, width: `${100 / pts.length}%` }} aria-pressed={p === cur} aria-label={`${shortDate(p.e.date)}, ${dec1(p.v)} km/l`} onClick={() => setSel(p.e.id)}><i style={{ top: `${y(p.v)}%` }} /></button>)}</div>
       </div>}
       <p class="sub">Média geral de {dec1(average!)} km/l, medida de tanque cheio a tanque cheio.</p>
+      {reach ? <dl class="rows figures"><div><dt>Autonomia do tanque</dt><dd>{about(reach.full)}</dd></div>
+        {reach.left != null && <div><dt>Ainda dá para rodar<small>Na leitura do painel de {shortDate(reach.date)}</small></dt><dd>{about(reach.left)}</dd></div>}</dl>
+        : !d.car!.tank && <a class="link" href="#/carro/editar">Informar a capacidade do tanque</a>}
     </section>
   );
 }

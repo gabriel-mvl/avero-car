@@ -1,6 +1,7 @@
 export type Car = {
   name: string; plate: string; year?: string;
   startKm: number; startDate: string; lastBackup?: string; photoId?: string;
+  tank?: number; // litros
 };
 
 /** "uso": repete por km e/ou meses. "data": vence numa data fixa (IPVA, seguro...). */

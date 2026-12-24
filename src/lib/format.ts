@@ -7,6 +7,8 @@ export const int = (n: number) => n0.format(n);
 export const dec1 = (n: number) => n1.format(n);
 export const dec2 = (n: number) => n2.format(n);
 export const km = (n: number) => `${n0.format(n)}\u00a0km`;
+/** Estimativas de distância: de 10 em 10, para não parecer exato. */
+export const about = (n: number) => km(Math.round(n / 10) * 10);
 export const brl = (n: number) => money.format(n);
 
 /** Lê número digitado no Brasil: "1.234,56", "1234,5", "84.320", "5.89". */

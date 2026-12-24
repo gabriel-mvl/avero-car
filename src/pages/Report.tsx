@@ -10,7 +10,7 @@ import { Top, attempt } from '../ui';
 export function Metrics({ r }: { r: Report }) {
   const cells: [string, string | undefined][] = [
     ['Rodados', r.dist ? km(r.dist) : undefined], ['Gasto total por km', r.perKm != null ? brl(r.perKm) : undefined],
-    ['Autonomia', r.kmPerLiter ? `${dec1(r.kmPerLiter)} km/l` : undefined], ['Combustível por km', r.fuelPerKm != null ? brl(r.fuelPerKm) : undefined],
+    ['Consumo', r.kmPerLiter ? `${dec1(r.kmPerLiter)} km/l` : undefined], ['Combustível por km', r.fuelPerKm != null ? brl(r.fuelPerKm) : undefined],
   ];
   return <dl class="metrics">{cells.map(([k, v]) => <div key={k}><dt>{k}</dt><dd class={v ? '' : 'none'}>{v ?? 'Sem dados'}</dd></div>)}</dl>;
 }
@@ -44,7 +44,7 @@ export function ReportPage() {
         </div>
         <div class="months">{months.map((m) => (
           <section class="month" key={m.month}><h2 class="split"><span>{monthName(m.month)}</span><span>{brl(m.total)}</span></h2><Metrics r={m} /><Kinds r={m} /></section>))}</div>
-        <p class="fine">Os valores por km dividem o que foi pago no período pelos km rodados, estimados entre as leituras do painel e contados até a última. A autonomia é medida de tanque cheio a tanque cheio, no mês em que o tanque foi completado.</p>
+        <p class="fine">Os valores por km dividem o que foi pago no período pelos km rodados, estimados entre as leituras do painel e contados até a última. O consumo é medido de tanque cheio a tanque cheio, no mês em que o tanque foi completado.</p>
       </>}
     </main>
   );

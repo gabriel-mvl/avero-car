@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Camera, ChevronRight, Copy, Pencil, Phone, Plus } from 'lucide-preact';
 import { data, deliver, exportAll, getFile, prepareFile, putFile, readBackup, remove, restore, save, saveCar, uid, useData, type Backup } from '../lib/store';
 import { ago, daysBetween, longDate, toISO, today } from '../lib/dates';
-import { normPlate } from '../lib/format';
+import { normPlate, parseNum } from '../lib/format';
 import type { Fact } from '../lib/types';
 import { Area, Choice, Field, H1, KmField, Plate, Sheet, Switch, Top, attempt, toast } from '../ui';
 import { getTheme, setTheme, type Theme } from '../theme';
@@ -86,10 +86,12 @@ export function CarEdit() {
   const [name, setName] = useState(car.name); const [plate, setPlate] = useState(car.plate);
   const photo = usePhoto(car.photoId);
   const [year, setYear] = useState(car.year ?? ''); const [k, setK] = useState<number | undefined>(car.startKm);
+  const [tank, setTank] = useState(car.tank ? String(car.tank).replace('.', ',') : '');
+  const liters = parseNum(tank), badTank = !!tank.trim() && !(liters && liters >= 5 && liters <= 200);
   const submit = async (e: Event) => {
     e.preventDefault();
-    if (!name.trim() || k == null) return;
-    if (await attempt(() => saveCar({ ...data.car!, name: name.trim(), plate, year: year.trim() || undefined, startKm: k }))) { toast('Carro atualizado.'); back('/carro'); }
+    if (badTank || !name.trim() || k == null) return;
+    if (await attempt(() => saveCar({ ...data.car!, name: name.trim(), plate, year: year.trim() || undefined, startKm: k, tank: liters }))) { toast('Carro atualizado.'); back('/carro'); }
   };
   return (
     <main class="page"><Top title="Editar carro" to="/carro" />
@@ -97,6 +99,8 @@ export function CarEdit() {
         <Field label="Modelo ou apelido" value={name} set={setName} maxLength={40} error={name.trim() ? undefined : 'Escreva como você chama o carro.'} />
         <Field label="Placa" value={plate} set={(v) => setPlate(normPlate(v))} autoCapitalize="characters" spellcheck={false} hint={plate.length === 7 && <Plate value={plate} />} />
         <Field label="Ano e versão" value={year} set={setYear} placeholder="2021 LTZ, flex" maxLength={40} />
+        <Field label="Capacidade do tanque (opcional)" unit="litros" inputMode="decimal" value={tank} set={setTank} maxLength={6} hint="Está no manual. Serve para calcular quanto o carro roda com um tanque."
+          error={badTank ? 'Informe um valor entre 5 e 200 litros.' : undefined} />
         <KmField label={`Km em ${longDate(car.startDate)}`} value={k} set={setK} hint="Leitura inicial. Para o número de hoje, use Atualizar no Início." error={k == null ? 'Informe a quilometragem.' : undefined} />
         <button class="primary">Salvar</button>
         {photo && <button type="button" class="danger" onClick={() => attempt(() => saveCar({ ...data.car!, photoId: undefined }))}>Remover foto</button>}

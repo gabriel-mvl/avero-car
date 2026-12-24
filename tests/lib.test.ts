@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, daysBetween } from '../src/lib/dates';
 import { parseNum, showPlate } from '../src/lib/format';
-import { allStatus, consumption, costs, estimateKm, monthly, report, reportCsv, yearReport, currentReading, kmPerDay, status } from '../src/lib/calc';
+import { allStatus, consumption, costs, estimateKm, monthly, range, report, reportCsv, yearReport, currentReading, kmPerDay, status } from '../src/lib/calc';
 import type { Data, Entry, Plan } from '../src/lib/types';
 
 const car = { name: 'Onix', plate: 'ABC1D23', startKm: 80000, startDate: '2026-01-01' };
@@ -122,5 +122,29 @@ describe('relatório de gastos', () => {
     const l = reportCsv(yearReport(d, '2026'), report(d, '2026-01-01', '2027-01-01')).trim().split('\r\n');
     expect(l).toHaveLength(4);
     expect(l[1]).toBe('01/2026;1240;0,00;720,00;20,00;60,00;800,00;0,65;10,00;0,58');
+  });
+});
+
+describe('autonomia do tanque', () => {
+  const fill = (id: string, km: number, liters: number, full = true, fuel = 'Gasolina'): Entry => ({ id, type: 'combustivel', date: '2026-02-01', km, liters, full, fuel });
+  const at = (km: number): Entry => ({ id: '9', type: 'km', date: '2026-02-20', km });
+  const mkT = (entries: Entry[], tank: number | undefined = 44): Data => ({ ...mk(entries), car: { ...car, tank } });
+  const base = [fill('1', 80400, 40), fill('2', 80800, 40)]; // 10 km/l
+  it('desconta o que já rodou desde o tanque cheio', () => {
+    expect(range(mkT([...base, at(80900)]))).toMatchObject({ full: 440, left: 340 });
+    expect(range(mkT(base))!.left).toBe(440);
+  });
+  it('soma os parciais sem passar do tanque', () => {
+    expect(range(mkT([...base, fill('3', 81000, 10, false), at(81050)]))!.left).toBeCloseTo(290);
+    expect(range(mkT([...base, fill('3', 80850, 30, false), at(80850)]))!.left).toBe(440);
+  });
+  it('usa o consumo do combustível que está no tanque', () => {
+    const flex = [fill('1', 80400, 40, true, 'Etanol'), fill('2', 80680, 40), fill('3', 81080, 40, true, 'Etanol')]; // etanol 7, gasolina 10
+    expect(range(mkT([...flex, at(81080)]))!.full).toBeCloseTo(308);
+  });
+  it('não chuta sem dados suficientes', () => {
+    expect(range({ ...mk(base) })).toBeUndefined();
+    expect(range(mkT([base[0]]))).toBeUndefined();
+    expect(range(mkT([...base, at(82000)]))!.left).toBeUndefined();
   });
 });

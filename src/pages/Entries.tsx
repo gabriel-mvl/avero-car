@@ -110,6 +110,9 @@ export function EntryForm({ type: t, id, planId }: { type?: EntryType | 'pedagio
   const plans = toll ? [] : data.plans.filter((p) => (type === 'servico' ? p.rule === 'uso' : p.rule === 'data')).sort((a, b) => a.id.localeCompare(b.id));
   const places = [...new Set(data.entries.filter((e) => e.type === type && !!e.toll === toll && e.place).map((e) => e.place!))];
 
+  // Folga de 5%: a bomba enche também o gargalo.
+  const cap = data.car?.tank, over = !!cap && f.fuel !== 'GNV' && (parseNum(f.liters) ?? 0) > cap * 1.05;
+
   const attach = async (l: FileList | null) => {
     if (!l?.length) return;
     setBusy(true);
@@ -180,6 +183,7 @@ export function EntryForm({ type: t, id, planId }: { type?: EntryType | 'pedagio
             <Field label="Total" pre="R$" inputMode="decimal" value={f.cost} set={(v) => calc('cost', v)} />
             <Field label="Preço por litro" pre="R$" inputMode="decimal" value={f.ppl} set={(v) => calc('ppl', v)} />
             <Field label="Litros" inputMode="decimal" value={f.liters} set={(v) => calc('liters', v)} error={at('liters')} />
+            {over && <p class="hint wide" role="status">Passa dos {num(cap)} litros do tanque. Confira.</p>}
           </div>
           <Choice label="Combustível" value={f.fuel} set={(v) => change({ fuel: v })} options={['Gasolina', 'Etanol', 'Diesel', 'GNV'].map((x) => [x, x])} />
           <Switch label="Completei o tanque" checked={f.full} set={(v) => change({ full: v })} />

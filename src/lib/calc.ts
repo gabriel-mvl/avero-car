@@ -81,20 +81,45 @@ export function consumption(entries: Entry[]) {
   const fuel = entries.filter((e) => e.type === 'combustivel' && e.km != null && e.liters)
     .sort((a, b) => a.km! - b.km!);
   const per = new Map<string, number>();
-  const tanks: { date: string; km: number; liters: number }[] = [];
-  let from: number | undefined, liters = 0, dist = 0, used = 0;
+  const tanks: { date: string; km: number; liters: number; fuel?: string }[] = []; // fuel: o que estava no tanque
+  let from: number | undefined, fuelIn: string | undefined, liters = 0, dist = 0, used = 0;
   for (const e of fuel) {
     if (from != null) liters += e.liters!;
     if (e.full) {
       if (from != null && e.km! > from && liters > 0) {
         per.set(e.id, (e.km! - from) / liters);
-        tanks.push({ date: e.date, km: e.km! - from, liters });
+        tanks.push({ date: e.date, km: e.km! - from, liters, fuel: fuelIn });
         dist += e.km! - from; used += liters;
       }
-      from = e.km; liters = 0;
+      from = e.km; fuelIn = e.fuel; liters = 0;
     }
   }
   return { per, tanks, average: used ? dist / used : undefined };
+}
+
+/**
+ * Quanto roda um tanque cheio e quanto ainda dá para rodar, na última leitura do painel.
+ * Usa o consumo do combustível que está no tanque; GNV fica de fora porque o cilindro não é medido em litros.
+ */
+export function range(d: Data) {
+  const cap = d.car?.tank;
+  const fuel = d.entries.filter((e) => e.type === 'combustivel' && e.km != null && e.liters && e.fuel !== 'GNV').sort((a, b) => a.km! - b.km!);
+  const i = fuel.map((e) => !!e.full).lastIndexOf(true);
+  if (!cap || i < 0) return undefined;
+  const { tanks } = consumption(fuel);
+  const same = tanks.filter((t) => t.fuel === fuel[i].fuel), use = same.length ? same : tanks;
+  if (!use.length) return undefined;
+  const perLiter = use.reduce((s, t) => s + t.km, 0) / use.reduce((s, t) => s + t.liters, 0);
+  const now = currentReading(d);
+  let left = cap, at = fuel[i].km!;
+  for (const e of fuel.slice(i + 1)) {
+    if (e.km! > now.km) break;
+    left = Math.min(cap, Math.max(0, left - (e.km! - at) / perLiter) + e.liters!); at = e.km!;
+  }
+  left -= (now.km - at) / perLiter;
+  // Zerado ou acima do tanque: faltou anotar um abastecimento ou a leitura foi corrigida. Melhor não chutar.
+  const ok = left > 0 && now.km >= at;
+  return { full: cap * perLiter, left: ok ? left * perLiter : undefined, date: now.date };
 }
 
 export function costs(d: Data, today: string) {
@@ -161,7 +186,7 @@ export function reportCsv(months: ({ month: string } & Report)[], all: Report) {
   const n = (x?: number) => (x == null ? '' : x.toFixed(2).replace('.', ','));
   const line = (label: string, m: Report) => [label, m.dist, ...m.kinds.map(([, v]) => n(v)), n(m.total), n(m.perKm), n(m.kmPerLiter), n(m.fuelPerKm)];
   return '\ufeff' + [
-    ['Mês', 'Km rodados', ...KINDS, 'Total (R$)', 'Total por km (R$)', 'Autonomia (km/l)', 'Combustível por km (R$)'],
+    ['Mês', 'Km rodados', ...KINDS, 'Total (R$)', 'Total por km (R$)', 'Consumo (km/l)', 'Combustível por km (R$)'],
     ...[...months].reverse().map((m) => line(`${m.month.slice(5, 7)}/${m.month.slice(0, 4)}`, m)), line('Total', all),
   ].map((l) => l.join(';')).join('\r\n') + '\r\n';
 }

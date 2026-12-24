@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { ChevronRight } from 'lucide-preact';
 import { data, save, uid, useData } from '../lib/store';
-import { allStatus, consumption, costs, currentReading, type Status } from '../lib/calc';
+import { allStatus, consumption, costs, currentReading, range, type Status } from '../lib/calc';
 import { addMonths, ago, daysBetween, longDate, mon, monthName, today } from '../lib/dates';
-import { brl, dec1, km } from '../lib/format';
+import { about, brl, dec1, km } from '../lib/format';
 import { H1, KmField, Odometer, Plate, Progress, Sheet, attempt, lateWord, left, toast } from '../ui';
 import { FactRow, byId, usePhoto } from './Car';
 
@@ -28,7 +28,9 @@ export function Home({ openKm }: { openKm: () => void }) {
   const all = allStatus(d, now); const known = all.filter((s) => s.state !== 'falta');
   const focus = known[0], rest = known.slice(1, 4);
   const missing = all.length - known.length;
-  const r = currentReading(d); const c = costs(d, now); const avg = consumption(d.entries).average;
+  const r = currentReading(d); const c = costs(d, now); const avg = consumption(d.entries).average; 
+  // Com leitura antiga o tanque já mudou: aqui só aparece se ela tiver até 3 dias.
+  const reach = daysBetween(r.date, now) <= 3 ? range(d)?.left : undefined;
   const pinned = d.facts.filter((f) => f.pinned && f.value).sort(byId);
   const photo = usePhoto(car.photoId);
 
@@ -72,7 +74,8 @@ export function Home({ openKm }: { openKm: () => void }) {
 
       <section><a class="duo" href="#/gastos">
         <span><small>Gastos de {monthName(now)}</small><strong>{brl(c.month)}</strong></span>
-        <span><small>Consumo médio</small><strong>{avg ? `${dec1(avg)} km/l` : 'Sem dados'}</strong></span></a></section>
+        {reach != null ? <span><small>Ainda roda cerca de</small><strong>{about(reach)}</strong></span>
+          : <span><small>Consumo médio</small><strong>{avg ? `${dec1(avg)} km/l` : 'Sem dados'}</strong></span>}</a></section>
     </main>
   );
 }
