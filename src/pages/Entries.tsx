@@ -7,13 +7,14 @@ import { longDate, shortDate, today } from '../lib/dates';
 import { brl, dec1, dec2, km, parseNum } from '../lib/format';
 import type { Entry, EntryType, StoredFile } from '../lib/types';
 import { Area, Choice, Field, KmField, Switch, Top, attempt, toast } from '../ui';
-import { back, leave } from '../router';
+import { back, go, leave } from '../router';
 import { advance } from './Plan';
 
 export const names: Record<EntryType, string> = { servico: 'Serviço', combustivel: 'Abastecimento', despesa: 'Despesa', km: 'Quilometragem' };
 
 export function titleOf(e: Entry): string {
   if (e.title) return e.title;
+  if (e.toll) return 'Pedágio';
   if (e.type === 'combustivel') return e.fuel || 'Abastecimento';
   const p = e.planIds?.map((i) => data.plans.find((x) => x.id === i)?.name).filter(Boolean) ?? [];
   return p.length > 2 ? `${p[0]} e mais ${p.length - 1}` : p.join(' e ') || names[e.type];
@@ -71,10 +72,11 @@ const drafts = {
   drop(k: string) { try { sessionStorage.removeItem('draft:' + k); } catch { /* idem */ } },
 };
 
-export function EntryForm({ type: t, id, planId }: { type?: EntryType; id?: string; planId?: string }) {
+export function EntryForm({ type: t, id, planId }: { type?: EntryType | 'pedagio'; id?: string; planId?: string }) {
   const old = data.entries.find((e) => e.id === id);
-  const type: EntryType = old?.type ?? (t && t in names ? t : 'servico');
-  const key = id ?? [type, planId].filter(Boolean).join(':');
+  const toll = old ? !!old.toll : t === 'pedagio';
+  const type: EntryType = old?.type ?? (t === 'pedagio' ? 'despesa' : t && t in names ? t : 'servico');
+  const key = id ?? [toll ? 'pedagio' : type, planId].filter(Boolean).join(':');
   const fresh = (): Form => {
     const lastFuel = data.entries.filter((e) => e.type === 'combustivel').sort(byDateDesc)[0];
     return { date: old?.date ?? today(), k: old?.km, cost: num(old?.cost), title: old?.title ?? '', place: old?.place ?? '', notes: old?.notes ?? '',
@@ -105,8 +107,8 @@ export function EntryForm({ type: t, id, planId }: { type?: EntryType; id?: stri
   const kmHint = f.k != null && before && f.k < before.km && String(f.k).length >= String(before.km).length ? `Em ${shortDate(before.date)} o carro já tinha ${km(before.km)}. Confira.`
     : f.k != null && after && f.k > after.km ? `Em ${shortDate(after.date)} o carro tinha ${km(after.km)}. Confira.`
     : before ? `Última leitura: ${km(before.km)}` : undefined;
-  const plans = data.plans.filter((p) => (type === 'servico' ? p.rule === 'uso' : p.rule === 'data')).sort((a, b) => a.id.localeCompare(b.id));
-  const places = [...new Set(data.entries.filter((e) => e.type === type && e.place).map((e) => e.place!))];
+  const plans = toll ? [] : data.plans.filter((p) => (type === 'servico' ? p.rule === 'uso' : p.rule === 'data')).sort((a, b) => a.id.localeCompare(b.id));
+  const places = [...new Set(data.entries.filter((e) => e.type === type && !!e.toll === toll && e.place).map((e) => e.place!))];
 
   const attach = async (l: FileList | null) => {
     if (!l?.length) return;
@@ -122,12 +124,12 @@ export function EntryForm({ type: t, id, planId }: { type?: EntryType; id?: stri
     if (type !== 'despesa' && f.k == null) return bad('km', 'Informe a quilometragem. É ela que calcula a próxima vez.');
     if (type === 'combustivel' && !L) return bad('liters', 'Informe os litros, ou o total e o preço.');
     if (type === 'servico' && !f.items.length && !title) return bad('items', 'Marque o que foi feito ou descreva o serviço.');
-    if (type === 'despesa' && !f.items.length && !title) return bad('items', 'Marque um item ou descreva a despesa.');
+    if (type === 'despesa' && !toll && !f.items.length && !title) return bad('items', 'Marque um item ou descreva a despesa.');
     if (type === 'despesa' && !c) return bad('cost', 'Informe o valor.');
     if (!f.date) return bad('date', 'Informe a data.');
     if (f.date > today()) return bad('date', 'A data está no futuro. Para um vencimento, crie um item no plano.');
     const e: Entry = { id: old?.id ?? uid(), type, date: f.date, km: f.k, cost: c, title: title || undefined, place: f.place.trim() || undefined,
-      notes: f.notes.trim() || undefined, planIds: f.items.length ? f.items : undefined, fileIds: f.files.length ? f.files : undefined,
+      notes: f.notes.trim() || undefined, planIds: f.items.length ? f.items : undefined, fileIds: f.files.length ? f.files : undefined, toll: toll || undefined,
       ...(type === 'combustivel' ? { liters: L, fuel: f.fuel, full: f.full } : {}) };
     setBusy(true);
     const ok = await attempt(async () => {
@@ -138,7 +140,7 @@ export function EntryForm({ type: t, id, planId }: { type?: EntryType; id?: stri
       }
     });
     setBusy(false);
-    if (ok) { drafts.drop(key); toast(old ? 'Registro atualizado.' : 'Anotado.'); back(old ? '/registro/' + e.id : '/'); }
+    if (ok) { drafts.drop(key); back(old ? '/registro/' + e.id : '/'); if (toll && !old) toast('Pedágio anotado.', 'Anotar outro', () => go('/novo/pedagio')); else toast(old ? 'Registro atualizado.' : 'Anotado.'); }
   };
   const del = async () => {
     if (old && await attempt(() => remove('entries', old.id))) { drafts.drop(key); leave(old.id, '/linha'); toast('Registro apagado.', 'Desfazer', () => attempt(() => save('entries', old))); }
@@ -148,6 +150,11 @@ export function EntryForm({ type: t, id, planId }: { type?: EntryType; id?: stri
   const date = <Field label="Data" type="date" max={today()} value={f.date} set={(v) => change({ date: v })} error={at('date')} />;
   const place = <><Field label={type === 'combustivel' ? 'Posto' : type === 'servico' ? 'Oficina' : 'Local'} value={f.place} set={(v) => change({ place: v })} list="places" maxLength={60} />
     <datalist id="places">{places.map((p) => <option value={p} key={p} />)}</datalist></>;
+  // Praça já usada: sugere a última tarifa paga nela.
+  const plaza = (v: string) => {
+    const last = data.entries.filter((e) => e.toll && e.cost && e.place === v.trim()).sort(byDateDesc)[0];
+    change({ place: v, ...(last && !f.cost ? { cost: dec2(last.cost!) } : {}) });
+  };
   const files = <>{f.files.length > 0 && <Files ids={f.files} drop={(x) => change({ files: f.files.filter((i) => i !== x) })} />}
     <button type="button" class="secondary" disabled={busy} onClick={() => input.current!.click()}><Camera aria-hidden="true" />{f.files.length ? 'Anexar outra' : 'Anexar foto ou nota'}</button>
     <input ref={input} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { attach(e.currentTarget.files); e.currentTarget.value = ''; }} /></>;
@@ -164,7 +171,7 @@ export function EntryForm({ type: t, id, planId }: { type?: EntryType; id?: stri
 
   return (
     <main class="page">
-      <Top title={old ? 'Editar registro' : names[type]} to="/" />
+      <Top title={old ? 'Editar registro' : toll ? 'Pedágio' : names[type]} to="/" />
       {draft && <p class="draft"><span>Rascunho recuperado.</span><button class="link" onClick={() => { drafts.drop(key); setDraft(undefined); setErr(undefined); setF(fresh()); }}>Descartar</button></p>}
       <form ref={form} onSubmit={submit} noValidate>
         {type === 'combustivel' && <>
@@ -179,7 +186,9 @@ export function EntryForm({ type: t, id, planId }: { type?: EntryType; id?: stri
           {date}{More(<>{place}{notes}{files}</>)}
         </>}
         {type === 'servico' && <>{items}{title}{kmField}{date}{cost}{files}{More(<>{place}{notes}</>)}</>}
-        {type === 'despesa' && <>{items}{title}{cost}{date}{More(<>{kmField}{place}{notes}{files}</>)}</>}
+        {toll && <><Field label="Praça ou rodovia (opcional)" value={f.place} set={plaza} list="places" maxLength={60} placeholder="Via Lagos" />
+          <datalist id="places">{places.map((p) => <option value={p} key={p} />)}</datalist>{cost}{date}{More(<>{kmField}{notes}{files}</>)}</>}
+        {type === 'despesa' && !toll && <>{items}{title}{cost}{date}{More(<>{kmField}{place}{notes}{files}</>)}</>}
         {type === 'km' && <>{kmField}{date}</>}
         <button class="primary" disabled={busy}>Salvar</button>
         {old && <button type="button" class="danger" onClick={del}>Apagar registro</button>}

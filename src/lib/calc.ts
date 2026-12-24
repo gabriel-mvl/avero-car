@@ -1,5 +1,6 @@
 import type { Data, Entry, Plan } from './types';
 import { addDays, addMonths, daysBetween } from './dates';
+import { fold } from './format';
 
 export const SOON_KM = 1000;
 export const SOON_DAYS = 30;
@@ -80,18 +81,20 @@ export function consumption(entries: Entry[]) {
   const fuel = entries.filter((e) => e.type === 'combustivel' && e.km != null && e.liters)
     .sort((a, b) => a.km! - b.km!);
   const per = new Map<string, number>();
+  const tanks: { date: string; km: number; liters: number }[] = [];
   let from: number | undefined, liters = 0, dist = 0, used = 0;
   for (const e of fuel) {
     if (from != null) liters += e.liters!;
     if (e.full) {
       if (from != null && e.km! > from && liters > 0) {
         per.set(e.id, (e.km! - from) / liters);
+        tanks.push({ date: e.date, km: e.km! - from, liters });
         dist += e.km! - from; used += liters;
       }
       from = e.km; liters = 0;
     }
   }
-  return { per, average: used ? dist / used : undefined };
+  return { per, tanks, average: used ? dist / used : undefined };
 }
 
 export function costs(d: Data, today: string) {
@@ -109,7 +112,59 @@ export function costs(d: Data, today: string) {
   };
 }
 
-export const kindOf = (e: Entry) => (e.type === 'combustivel' ? 'Combustível' : e.type === 'servico' ? 'Manutenção' : 'Despesas');
+export const KINDS = ['Manutenção', 'Combustível', 'Pedágio', 'Outras despesas'] as const;
+/** Despesas antigas descritas como "Pedágio..." também contam como pedágio. */
+export const isToll = (e: Entry) => e.type === 'despesa' && (!!e.toll || fold(e.title ?? '').startsWith('pedagio'));
+export const kindOf = (e: Entry): typeof KINDS[number] =>
+  e.type === 'combustivel' ? 'Combustível' : e.type === 'servico' ? 'Manutenção' : isToll(e) ? 'Pedágio' : 'Outras despesas';
+
+/** Quilometragem numa data, em linha reta entre as leituras vizinhas. Fora do período anotado, vale a leitura da ponta. */
+function kmAt(r: Reading[], date: string) {
+  const after = r.findIndex((x) => x.date > date);
+  if (after === 0) return r[0].km;
+  if (after < 0) return r.at(-1)?.km ?? 0;
+  const a = r[after - 1], b = r[after];
+  return a.km + (b.km - a.km) * daysBetween(a.date, date) / daysBetween(a.date, b.date);
+}
+
+/** Abaixo disso, o valor por km diz mais sobre a falta de leituras do que sobre o carro. */
+export const MIN_KM = 50;
+
+/** Resumo de gastos entre duas datas (a final não entra). */
+export function report(d: Data, from: string, to: string) {
+  const inside = (x: { date: string }) => x.date >= from && x.date < to;
+  const sum = <T,>(l: T[], f: (x: T) => number) => l.reduce((s, x) => s + f(x), 0);
+  const paid = d.entries.filter((e) => e.cost && inside(e));
+  const r = readings(d);
+  const dist = Math.max(0, Math.round(kmAt(r, to) - kmAt(r, from)));
+  const total = sum(paid, (e) => e.cost!);
+  const fuel = sum(paid.filter((e) => e.type === 'combustivel'), (e) => e.cost!);
+  // Cada tanque conta no mês em que foi completado de novo, com todos os litros e km que rendeu.
+  const tanks = consumption(d.entries).tanks.filter(inside);
+  return {
+    total, dist,
+    kinds: KINDS.map((k) => [k, sum(paid.filter((e) => kindOf(e) === k), (e) => e.cost!)] as const),
+    perKm: total && dist >= MIN_KM ? total / dist : undefined,
+    kmPerLiter: tanks.length ? sum(tanks, (t) => t.km) / sum(tanks, (t) => t.liters) : undefined,
+    fuelPerKm: fuel && dist >= MIN_KM ? fuel / dist : undefined,
+  };
+}
+export type Report = ReturnType<typeof report>;
+
+/** Meses de um ano com gasto ou km rodado, do mais recente ao mais antigo. */
+export const yearReport = (d: Data, year: string) =>
+  Array.from({ length: 12 }, (_, i) => `${year}-${String(12 - i).padStart(2, '0')}-01`)
+    .map((month) => ({ month, ...report(d, month, addMonths(month, 1)) })).filter((m) => m.total || m.dist);
+
+/** Planilha que o Excel e o Google Planilhas em português abrem direto. */
+export function reportCsv(months: ({ month: string } & Report)[], all: Report) {
+  const n = (x?: number) => (x == null ? '' : x.toFixed(2).replace('.', ','));
+  const line = (label: string, m: Report) => [label, m.dist, ...m.kinds.map(([, v]) => n(v)), n(m.total), n(m.perKm), n(m.kmPerLiter), n(m.fuelPerKm)];
+  return '\ufeff' + [
+    ['Mês', 'Km rodados', ...KINDS, 'Total (R$)', 'Total por km (R$)', 'Autonomia (km/l)', 'Combustível por km (R$)'],
+    ...[...months].reverse().map((m) => line(`${m.month.slice(5, 7)}/${m.month.slice(0, 4)}`, m)), line('Total', all),
+  ].map((l) => l.join(';')).join('\r\n') + '\r\n';
+}
 
 /** Total gasto em cada um dos últimos 12 meses, do mais antigo ao atual. */
 export function monthly(entries: Entry[], today: string) {

@@ -1,10 +1,11 @@
 import { useState } from 'preact/hooks';
 import { useData } from '../lib/store';
-import { byDateDesc, consumption, costs, kindOf, monthly } from '../lib/calc';
-import { longDate, mon, monthYear, shortDate, today } from '../lib/dates';
+import { byDateDesc, consumption, costs, monthly, report } from '../lib/calc';
+import { addMonths, longDate, mon, monthYear, shortDate, today } from '../lib/dates';
 import { brl, dec1, int } from '../lib/format';
 import { H1 } from '../ui';
 import { titleOf } from './Entries';
+import { Metrics } from './Report';
 
 /** Teto "redondo" para o eixo não encostar na maior barra. */
 const ceil = (n: number) => { const p = 10 ** Math.floor(Math.log10(n)); return [1, 2, 2.5, 5, 10].map((x) => x * p).find((x) => x >= n)!; };
@@ -14,10 +15,11 @@ export function Money() {
   const ms = monthly(d.entries, now); const [sel, setSel] = useState(11);
   const m = ms[sel], peak = Math.max(...ms.map((x) => x.total)), top = peak ? ceil(peak) : 0;
   const c = costs(d, now);
-  const cats = ['Manutenção', 'Combustível', 'Despesas'].map((k) => [k, m.list.filter((e) => kindOf(e) === k).reduce((s, e) => s + e.cost!, 0)] as const).filter(([, v]) => v > 0);
+  const r = report(d, m.month + '-01', addMonths(m.month + '-01', 1));
+  const cats = r.kinds.filter(([, v]) => v > 0);
   return (
     <main class="page">
-      <header class="head"><H1>Gastos</H1></header>
+      <header class="head"><H1>Gastos</H1>{peak > 0 && <a class="link" href="#/relatorio">Relatório</a>}</header>
       <section class="figure" aria-live="polite"><p>{monthYear(m.month + '-01')}</p><strong>{brl(m.total)}</strong></section>
       {peak > 0 ? <>
         <div class="bars" role="group" aria-label="Gasto por mês. Toque num mês para ver os detalhes.">
@@ -27,7 +29,8 @@ export function Money() {
               <span><i style={{ height: `${x.total / top * 100}%` }} /></span><small>{mon(x.month + '-01').slice(0, 1).toUpperCase()}</small>
             </button>))}
         </div>
-        {cats.length > 1 && <dl class="rows figures">{cats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{brl(v)}</dd></div>)}</dl>}
+        <Metrics r={r} />
+        {cats.length > 0 && <dl class="rows figures">{cats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{brl(v)}</dd></div>)}</dl>}
         <section><h2>Lançamentos</h2>
           {m.list.length ? <div class="rows">{m.list.map((e) => <a class="row" key={e.id} href={'#/registro/' + e.id}><span class="main"><b>{titleOf(e)}</b><small>{[shortDate(e.date), e.place].filter(Boolean).join(', ')}</small></span><span class="end">{brl(e.cost!)}</span></a>)}</div>
             : <p class="sub">Nenhum gasto neste mês.</p>}</section>

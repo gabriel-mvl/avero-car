@@ -1,6 +1,6 @@
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { CarFront, ChartNoAxesColumn, Fuel, Gauge, House, Milestone, Plus, Receipt, Wrench } from 'lucide-preact';
+import { CarFront, ChartNoAxesColumn, Fuel, Gauge, House, Milestone, Plus, Receipt, Ticket, Wrench } from 'lucide-preact';
 import { go, useRoute } from './router';
 import { useData } from './lib/store';
 import { allStatus } from './lib/calc';
@@ -10,6 +10,7 @@ import { Home, KmSheet } from './pages/Home';
 import { Welcome } from './pages/Welcome';
 import { Setup } from './pages/Setup';
 import { Timeline } from './pages/Timeline';
+import { ReportPage } from './pages/Report';
 import { Money } from './pages/Money';
 import { PlanEdit, PlanItem, PlanList } from './pages/Plan';
 import { EntryForm, EntryView } from './pages/Entries';
@@ -18,6 +19,7 @@ import type { EntryType } from './lib/types';
 
 const tabs = [['/', 'Início', House], ['/linha', 'Linha', Milestone], ['/gastos', 'Gastos', ChartNoAxesColumn], ['/carro', 'Carro', CarFront]] as const;
 const kinds = [['servico', 'Serviço', 'Revisão, troca de peça, conserto', Wrench], ['combustivel', 'Abastecimento', 'Litros, preço e consumo', Fuel],
+  ['pedagio', 'Pedágio', 'Valor e praça', Ticket],
   ['despesa', 'Despesa', 'IPVA, seguro, lavagem, estacionamento', Receipt]] as const;
 
 export function App() {
@@ -36,8 +38,9 @@ export function App() {
   if (a === 'plano') page = !b ? <PlanList /> : b === 'novo' ? <PlanEdit key="novo" /> : c === 'editar' ? <PlanEdit key={b} id={b} /> : <PlanItem key={b} id={b} />;
   else if (a === 'linha' || a === 'historico') page = <Timeline openKm={openKm} />;
   else if (a === 'gastos') page = <Money />;
+  else if (a === 'relatorio') page = <ReportPage />;
   else if (a === 'comecar') page = <Setup />;
-  else if (a === 'novo') page = <EntryForm key={path} type={b as EntryType} planId={c} />;
+  else if (a === 'novo') page = <EntryForm key={path} type={b as EntryType | 'pedagio'} planId={c} />;
   else if (a === 'registro') page = c === 'editar' ? <EntryForm key={b} id={b} /> : <EntryView key={b} id={b} />;
   else if (a === 'carro') page = !b ? <CarPage /> : b === 'editar' ? <CarEdit /> : <FactEdit key={b} id={b} />;
   else page = <Home openKm={openKm} />;

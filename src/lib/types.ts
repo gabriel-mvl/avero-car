@@ -17,6 +17,7 @@ export type Entry = {
   title?: string; place?: string; notes?: string;
   planIds?: string[]; fileIds?: string[];
   liters?: number; fuel?: string; full?: boolean;
+  toll?: boolean; // despesa de pedágio
 };
 
 export type Fact = { id: string; label: string; value: string; kind: 'texto' | 'telefone'; pinned?: boolean };

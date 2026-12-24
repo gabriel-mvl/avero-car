@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, daysBetween } from '../src/lib/dates';
 import { parseNum, showPlate } from '../src/lib/format';
-import { allStatus, consumption, costs, estimateKm, monthly, currentReading, kmPerDay, status } from '../src/lib/calc';
+import { allStatus, consumption, costs, estimateKm, monthly, report, reportCsv, yearReport, currentReading, kmPerDay, status } from '../src/lib/calc';
 import type { Data, Entry, Plan } from '../src/lib/types';
 
 const car = { name: 'Onix', plate: 'ABC1D23', startKm: 80000, startDate: '2026-01-01' };
@@ -85,5 +85,42 @@ describe('gráficos e estimativas', () => {
   it('estima a km de uma data passada', () => {
     expect(estimateKm(mk(), '2025-12-22', '2026-01-01')).toBe(79700);
     expect(estimateKm(mk(), '2000-01-01', '2026-01-01')).toBe(0);
+  });
+});
+
+describe('relatório de gastos', () => {
+  const fill = (id: string, date: string, km: number, liters: number, cost?: number, full = true): Entry => ({ id, type: 'combustivel', date, km, liters, cost, full });
+  const d = mk([
+    fill('1', '2026-01-11', 80400, 40, 240), fill('2', '2026-01-21', 80800, 20, 120, false), fill('3', '2026-01-31', 81200, 60, 360),
+    { id: '4', type: 'despesa', date: '2026-01-15', cost: 14.5, toll: true },
+    { id: '5', type: 'despesa', date: '2026-01-16', cost: 5.5, title: 'Pedágio ponte' },
+    { id: '6', type: 'despesa', date: '2026-01-17', cost: 60, title: 'Lavagem' },
+    { id: '7', type: 'km', date: '2026-02-10', km: 81600 },
+    { id: '8', type: 'servico', date: '2026-02-05', cost: 200, title: 'Freio' },
+  ]);
+  it('separa pedágio e calcula os valores por km', () => {
+    const r = report(d, '2026-01-01', '2026-02-01');
+    expect(Object.fromEntries(r.kinds)).toEqual({ 'Manutenção': 0, 'Combustível': 720, 'Pedágio': 20, 'Outras despesas': 60 });
+    expect(r).toMatchObject({ total: 800, dist: 1240 }); // 1.200 até 31/01 e 40 do dia seguinte, estimados
+    expect(r.perKm).toBeCloseTo(800 / 1240);
+    expect(r.kmPerLiter).toBe(10); // 800 km com 20 + 60 litros
+    expect(r.fuelPerKm).toBeCloseTo(720 / 1240);
+    expect(r.fuelPerKm!).toBeLessThan(r.perKm!);
+  });
+  it('a soma dos meses fecha com o ano', () => {
+    const ms = yearReport(d, '2026'), y = report(d, '2026-01-01', '2027-01-01');
+    expect(ms.map((m) => m.month)).toEqual(['2026-02-01', '2026-01-01']);
+    expect(ms.reduce((s, m) => s + m.dist, 0)).toBe(y.dist);
+    expect(y).toMatchObject({ total: 1000, dist: 1600 });
+  });
+  it('não inventa valor quando falta dado', () => {
+    expect(report(d, '2026-02-01', '2026-03-01').kmPerLiter).toBeUndefined();
+    const semPreco = mk([fill('1', '2026-01-11', 80400, 40), fill('2', '2026-01-21', 80800, 40)]);
+    expect(report(semPreco, '2026-01-01', '2026-02-01')).toMatchObject({ kmPerLiter: 10, fuelPerKm: undefined, perKm: undefined });
+  });
+  it('gera planilha em formato brasileiro', () => {
+    const l = reportCsv(yearReport(d, '2026'), report(d, '2026-01-01', '2027-01-01')).trim().split('\r\n');
+    expect(l).toHaveLength(4);
+    expect(l[1]).toBe('01/2026;1240;0,00;720,00;20,00;60,00;800,00;0,65;10,00;0,58');
   });
 });
