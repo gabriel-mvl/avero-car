@@ -48,12 +48,28 @@ const settle = (move: Move) => {
   else if (!toNow()) scrollTo({ top: 0, behavior: 'instant' });
 };
 
+/** O título do item tocado vira o título da tela dele, e o caminho inverso ao voltar. */
+const seen = (el?: Element | null): el is HTMLElement => {
+  const r = el?.getBoundingClientRect();
+  return !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+};
+const linkTitle = (path: string) =>
+  [...document.querySelectorAll(`main a[href="#${CSS.escape(path)}"]`)].map((a) => a.querySelector('.main b, h2')).find(seen);
+const pageTitle = () => { const h = document.querySelector('main .top h1'); return seen(h) ? h : undefined; };
+let named: HTMLElement | undefined, current: ViewTransition | undefined;
+const name = (el?: HTMLElement) => {
+  if (named) named.style.viewTransitionName = '';
+  named = el;
+  if (el) el.style.viewTransitionName = 'title';
+};
+
 export function useRoute() {
   const [path, set] = useState(read);
   useEffect(() => {
     settle('fwd');
     const pop = (e: PopStateEvent) => { native = !!(e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition; };
     const f = () => {
+      const was = stack[pos];
       scrolls.set(pos, scrollY);
       const move = mark();
       const apply = () => {
@@ -61,11 +77,22 @@ export function useRoute() {
         document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
       };
       document.documentElement.dataset.move = move;
-      if (document.startViewTransition && !native && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply);
+      if (document.startViewTransition && !native && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const item = move === 'back' ? was : read(), morph = move !== 'tab' && /^\/(plano|registro)\/[^/]+$/.test(item) && item !== '/plano/novo';
+        const from = morph ? (move === 'back' ? pageTitle() : linkTitle(item)) : undefined;
+        name(from);
+        const t = current = document.startViewTransition(() => {
+          name(); apply();
+          if (from) name(move === 'back' ? linkTitle(item) : pageTitle());
+        });
+        t.ready.catch(() => {}); // outra navegação começou antes desta terminar
+        t.finished.finally(() => { if (current === t) name(); }).catch(() => {});
+      }
       else apply();
       native = false;
     };
     addEventListener('popstate', pop); addEventListener('hashchange', f);
+    if (read() !== path) f(); // o endereço mudou entre a primeira pintura e este ponto
     return () => { removeEventListener('popstate', pop); removeEventListener('hashchange', f); };
   }, []);
   return path;

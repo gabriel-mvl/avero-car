@@ -35,13 +35,15 @@ export function Home({ openKm }: { openKm: () => void }) {
   const photo = usePhoto(car.photoId);
 
   return (
-    <main class={photo ? 'page home has-photo' : 'page home'}>
-      {photo && <img class="hero" src={photo} alt={`Foto do ${car.name}`} />}
+    <main class="page home">
+      <div class={car.photoId ? 'cover' : undefined}>
+      {photo && <img src={photo} alt={`Foto do ${car.name}`} />}
       <header class="head"><H1>{car.name}</H1>{car.plate && <Plate value={car.plate} />}</header>
 
       <button class="odo" onClick={openKm} aria-label={`${km(r.km)}, atualizado ${ago(r.date)}. Atualizar quilometragem`}>
         <span><Odometer value={r.km} /><small>km, {ago(r.date)}</small></span><span class="pill">Atualizar</span>
       </button>
+      </div>
 
       {focus ? (
         <section class={`next ${focus.state}`}>

@@ -56,7 +56,10 @@ export const putFile = (f: StoredFile) => db.put('files', f);
 export async function sweepFiles() {
   const used = new Set(data.entries.flatMap((e) => e.fileIds ?? []));
   if (data.car?.photoId) used.add(data.car.photoId);
-  for (const id of await db.getAllKeys('files')) if (!used.has(id as string)) await db.delete('files', id);
+  // Anexos de um rascunho ainda não salvo também estão em uso.
+  let drafts = '';
+  try { drafts = JSON.stringify(Object.entries(sessionStorage)); } catch { /* sem rascunhos */ }
+  for (const id of await db.getAllKeys('files')) if (!used.has(id as string) && !drafts.includes(id as string)) await db.delete('files', id);
 }
 
 export async function prepareFile(f: File): Promise<StoredFile> {

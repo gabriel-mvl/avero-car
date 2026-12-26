@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useData } from '../lib/store';
 import { byDateDesc, consumption, costs, monthly, range, report } from '../lib/calc';
 import { addMonths, longDate, mon, monthYear, shortDate, today } from '../lib/dates';
@@ -25,7 +25,7 @@ export function Money() {
         <div class="bars" role="group" aria-label="Gasto por mês. Toque num mês para ver os detalhes.">
           <span class="grid" aria-hidden="true"><i>{brl(top).replace(',00', '')}</i></span>
           {ms.map((x, i) => (
-            <button key={x.month} aria-pressed={i === sel} aria-label={`${monthYear(x.month + '-01')}, ${brl(x.total)}`} title={brl(x.total)} onClick={() => setSel(i)}>
+            <button key={x.month} style={{ '--i': i }} aria-pressed={i === sel} aria-label={`${monthYear(x.month + '-01')}, ${brl(x.total)}`} title={brl(x.total)} onClick={() => setSel(i)}>
               <span><i style={{ height: `${x.total / top * 100}%` }} /></span><small>{mon(x.month + '-01').slice(0, 1).toUpperCase()}</small>
             </button>))}
         </div>
@@ -42,7 +42,20 @@ export function Money() {
   );
 }
 
+/** Vira true quando o elemento entra na tela pela primeira vez. */
+function useSeen() {
+  const ref = useRef<HTMLDivElement>(null); const [seen, set] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { set(true); o.disconnect(); } }, { threshold: 0.35 });
+    o.observe(ref.current);
+    return () => o.disconnect();
+  }, []);
+  return [ref, seen] as const;
+}
+
 function Consumption() {
+  const [plot, seen] = useSeen();
   const d = useData(); const { per, average } = consumption(d.entries); const reach = range(d);
   const pts = d.entries.filter((e) => per.has(e.id)).sort(byDateDesc).slice(0, 12).reverse().map((e) => ({ e, v: per.get(e.id)! }));
   const [sel, setSel] = useState<string>();
@@ -53,10 +66,10 @@ function Consumption() {
   return (
     <section><h2>Consumo</h2>
       <div class="figure small" aria-live="polite"><p>{longDate(cur.e.date)}{cur.e.fuel && `, ${cur.e.fuel.toLowerCase()}`}</p><strong>{dec1(cur.v)} km/l</strong></div>
-      {pts.length > 1 && <div class="plot" role="group" aria-label="Consumo por abastecimento">
+      {pts.length > 1 && <div ref={plot} class={seen ? 'plot in' : 'plot'} role="group" aria-label="Consumo por abastecimento">
         <span class="y" aria-hidden="true"><i>{int(hi)}</i><i>{int(lo)}</i></span>
         <div><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={pts.map((p, i) => `${x(i)},${y(p.v)}`).join(' ')} /></svg>
-          {pts.map((p, i) => <button key={p.e.id} style={{ left: `${x(i)}%`, width: `${100 / pts.length}%` }} aria-pressed={p === cur} aria-label={`${shortDate(p.e.date)}, ${dec1(p.v)} km/l`} onClick={() => setSel(p.e.id)}><i style={{ top: `${y(p.v)}%` }} /></button>)}</div>
+          {pts.map((p, i) => <button key={p.e.id} style={{ left: `${x(i)}%`, width: `${100 / pts.length}%`, '--i': i }} aria-pressed={p === cur} aria-label={`${shortDate(p.e.date)}, ${dec1(p.v)} km/l`} onClick={() => setSel(p.e.id)}><i style={{ top: `${y(p.v)}%` }} /></button>)}</div>
       </div>}
       <p class="sub">Média geral de {dec1(average!)} km/l, medida de tanque cheio a tanque cheio.</p>
       {reach ? <dl class="rows figures"><div><dt>Autonomia do tanque</dt><dd>{about(reach.full)}</dd></div>
