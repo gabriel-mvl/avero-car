@@ -31,11 +31,11 @@ export function FutureNode({ s, i }: { s: Status; i?: number }) {
   );
 }
 
-export function PastNode({ e, label = true, extra, i }: { e: Entry; label?: boolean; extra?: string; i?: number }) {
+export function PastNode({ e, label = true, extra, i, year }: { e: Entry; label?: boolean; extra?: string; i?: number; year?: boolean }) {
   const minor = e.type !== 'servico' && !e.planIds?.length;
   const sub = [e.type !== 'km' && e.km != null && km(e.km), extra, e.place].filter(Boolean).join(', ');
   return (
-    <Node i={i} kind={minor ? 'past minor' : 'past'} href={'#/registro/' + e.id} a={label ? String(fromISO(e.date).getDate()) : undefined} b={label ? mon(e.date) : undefined}
+    <Node i={i} kind={minor ? 'past minor' : 'past'} href={'#/registro/' + e.id} a={year ? mon(e.date) : label ? String(fromISO(e.date).getDate()) : undefined} b={year ? e.date.slice(0, 4) : label ? mon(e.date) : undefined}
       end={e.type === 'km' ? km(e.km!) : e.cost ? brl(e.cost) : undefined}>
       <b>{titleOf(e)}{!!e.fileIds?.length && <Paperclip role="img" aria-label="Com anexo" />}</b>{sub && <small>{sub}</small>}
     </Node>
@@ -93,7 +93,7 @@ export function Timeline({ openKm }: { openKm: () => void }) {
   return (
     <main class="page line">
       <div class={slim && !find ? 'sticky slim' : 'sticky'}>
-        <header class="head"><H1>Linha do tempo</H1>
+        <header class="head"><H1>Linha do tempo</H1><a class="link" href="#/plano">Fichas</a>
           <button class="icon" aria-label={find ? 'Fechar busca' : 'Buscar'} aria-expanded={find} onClick={() => { setFind(!find); setQ(''); }}>{find ? <X /> : <Search />}</button></header>
         {find && <input class="search" type="search" autoFocus aria-label="Buscar na linha do tempo" placeholder="Peça, oficina, posto" value={q} onInput={(e) => setQ(e.currentTarget.value)} />}
         <Choice label="Mostrar" value={f} set={setF} options={[['manutencao', 'Manutenção'], ['combustivel', 'Combustível'], ['despesa', 'Despesas'], ['tudo', 'Tudo']]} />

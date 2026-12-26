@@ -4,12 +4,15 @@ export type Car = {
   tank?: number; // litros
 };
 
+export type PartId = 'motor' | 'freios' | 'rodas' | 'transmissao' | 'eletrica' | 'cabine' | 'documentos' | 'outros';
+
 /** "uso": repete por km e/ou meses. "data": vence numa data fixa (IPVA, seguro...). */
 export type Plan = {
   id: string; name: string; rule: 'uso' | 'data';
   everyKm?: number; everyMonths?: number;
   baseKm?: number; baseDate?: string;
   dueDate?: string;
+  part?: PartId; // só quando a pessoa escolhe; sem isso, vale o nome
 };
 
 export type EntryType = 'servico' | 'combustivel' | 'despesa' | 'km';

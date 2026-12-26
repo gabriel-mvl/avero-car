@@ -61,7 +61,7 @@ export function Home({ openKm }: { openKm: () => void }) {
       </div>
 
       {rest.length > 0 && (
-        <section><h2 class="split"><span>Próximos 12 meses</span><a class="link" href="#/linha">Ver linha</a></h2>
+        <section><h2 class="split"><span>Próximos 12 meses</span><a class="link" href="#/plano">Ver fichas</a></h2>
           <YearAhead list={known} now={now} />
           <div class="rows">{rest.map((s) => (
             <a class="row" key={s.plan.id} href={'#/plano/' + s.plan.id}><span class="main"><b>{s.plan.name}</b></span>

@@ -13,10 +13,11 @@ import { Setup } from './pages/Setup';
 import { Timeline } from './pages/Timeline';
 import { ReportPage } from './pages/Report';
 import { Money } from './pages/Money';
-import { PlanEdit, PlanItem, PlanList } from './pages/Plan';
+import { Ficha, Fichas } from './pages/Fichas';
+import { PlanEdit, PlanItem } from './pages/Plan';
 import { EntryForm, EntryView } from './pages/Entries';
 import { CarEdit, CarPage, FactEdit } from './pages/Car';
-import type { EntryType } from './lib/types';
+import type { EntryType, PartId } from './lib/types';
 
 const tabs = [['/', 'Início', House], ['/linha', 'Linha', Milestone], ['/gastos', 'Gastos', ChartNoAxesColumn], ['/carro', 'Carro', CarFront]] as const;
 const kinds = [['servico', 'Serviço', 'Revisão, troca de peça, conserto', Wrench], ['combustivel', 'Abastecimento', 'Litros, preço e consumo', Fuel],
@@ -31,13 +32,14 @@ export function App() {
   const late = d.car ? allStatus(d, today()).filter((s) => s.state === 'vencido').length : 0;
   useEffect(() => { (late ? navigator.setAppBadge?.(late) : navigator.clearAppBadge?.())?.catch(() => {}); }, [late]);
   useEffect(() => { setAdd(false); setKm(false); }, [path]);
-  useEffect(() => setTop(!d.car || ['/', '/gastos', '/carro'].includes(path)), [path, !d.car]);
+  useEffect(() => setTop(!d.car || ['/', '/gastos', '/carro'].includes(path) || path.startsWith('/ficha/')), [path, !d.car]);
 
   if (!d.car) return <><Welcome /><Toaster /></>;
   const [, a, b, c] = path.split('/');
   const openKm = () => setKm(true);
   let page;
-  if (a === 'plano') page = !b ? <PlanList /> : b === 'novo' ? <PlanEdit key="novo" /> : c === 'editar' ? <PlanEdit key={b} id={b} /> : <PlanItem key={b} id={b} />;
+  if (a === 'plano') page = !b ? <Fichas /> : b === 'novo' ? <PlanEdit key="novo" part={c} /> : c === 'editar' ? <PlanEdit key={b} id={b} /> : <PlanItem key={b} id={b} />;
+  else if (a === 'ficha') page = <Ficha id={b as PartId} />;
   else if (a === 'linha' || a === 'historico') page = <Timeline openKm={openKm} />;
   else if (a === 'gastos') page = <Money />;
   else if (a === 'relatorio') page = <ReportPage />;

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { addMonths, daysBetween } from '../src/lib/dates';
 import { parseNum, showPlate } from '../src/lib/format';
 import { allStatus, consumption, costs, estimateKm, monthly, range, report, reportCsv, yearReport, currentReading, kmPerDay, status } from '../src/lib/calc';
+import { partOf, partsOf } from '../src/lib/parts';
+import { seedPlans } from '../src/lib/seeds';
 import type { Data, Entry, Plan } from '../src/lib/types';
 
 const car = { name: 'Onix', plate: 'ABC1D23', startKm: 80000, startDate: '2026-01-01' };
@@ -146,5 +148,29 @@ describe('autonomia do tanque', () => {
     expect(range({ ...mk(base) })).toBeUndefined();
     expect(range(mkT([base[0]]))).toBeUndefined();
     expect(range(mkT([...base, at(82000)]))!.left).toBeUndefined();
+  });
+});
+
+describe('partes do carro', () => {
+  const of = (name: string, rule: Plan['rule'] = 'uso') => partOf({ name, rule });
+  it('separa os itens iniciais', () => {
+    const g: Record<string, string[]> = {};
+    for (const p of seedPlans()) (g[partOf(p)] ??= []).push(p.name);
+    expect(g).toEqual({
+      motor: ['Óleo e filtro do motor', 'Filtro de ar do motor', 'Líquido de arrefecimento', 'Velas de ignição'],
+      cabine: ['Filtro de cabine'], rodas: ['Rodízio de pneus', 'Alinhamento e balanceamento'],
+      freios: ['Pastilhas de freio', 'Fluido de freio'], eletrica: ['Bateria'], documentos: ['IPVA', 'Licenciamento', 'Seguro', 'CNH'],
+    });
+  });
+  it('reconhece nomes livres e respeita a escolha', () => {
+    expect([of('Correia dentada'), of('Óleo do câmbio'), of('Motor de arranque'), of('Discos de freio'), of('Revisão geral'), of('Garantia', 'data')])
+      .toEqual(['motor', 'transmissao', 'eletrica', 'freios', 'outros', 'documentos']);
+    expect(partOf({ name: 'Óleo', rule: 'uso', part: 'outros' })).toBe('outros');
+  });
+  it('liga serviços às partes', () => {
+    const e = { id: '1', type: 'servico' as const, date: '2026-01-01' };
+    expect(partsOf({ ...e, title: 'Amortecedores dianteiros' }, [])).toEqual(['rodas']);
+    expect(partsOf({ ...e, planIds: ['o'] }, [oil])).toEqual(['motor']);
+    expect(partsOf({ ...e, type: 'despesa', title: 'Lavagem' }, [])).toEqual([]);
   });
 });

@@ -10,7 +10,8 @@ const scrolls = new Map<number, number>();
 let pos = 0, swapping = false, native = false;
 history.scrollRestoration = 'manual';
 
-type Move = 'fwd' | 'back' | 'tab';
+type Move = 'fwd' | 'back' | 'tab' | 'next' | 'prev';
+let turn: 'next' | 'prev' | undefined;
 const mark = (): Move => {
   const n = (history.state as { n?: number } | null)?.n;
   const from = pos, was = stack[pos], swapped = swapping;
@@ -27,7 +28,8 @@ const mark = (): Move => {
 mark();
 
 export const go = (to: string) => { location.hash = to; };
-export const swap = (to: string) => { if (read() === to) return; swapping = true; location.replace('#' + to); };
+/** Troca de tela sem criar um passo novo em Voltar. Com `dir`, a ficha desliza para esse lado. */
+export const swap = (to: string, dir?: 'next' | 'prev') => { if (read() === to) return; swapping = true; turn = dir; location.replace('#' + to); };
 export const back = (fallback = '/') => { if (pos > 0) history.back(); else swap(fallback); };
 /** Depois de apagar algo, volta até a primeira tela que não era sobre ele. */
 export const leave = (id: string, fallback: string) => {
@@ -49,18 +51,22 @@ const settle = (move: Move) => {
 };
 
 /** O título do item tocado vira o título da tela dele, e o caminho inverso ao voltar. */
-const seen = (el?: Element | null): el is HTMLElement => {
+const seen = (el?: Element | null, partly = false): el is HTMLElement => {
   const r = el?.getBoundingClientRect();
-  return !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+  return !!r && r.height > 0 && (partly ? r.bottom > 0 && r.top < innerHeight : r.top >= 0 && r.bottom <= innerHeight);
 };
+const isFicha = (path: string) => path.startsWith('/ficha/');
 const linkTitle = (path: string) =>
-  [...document.querySelectorAll(`main a[href="#${CSS.escape(path)}"]`)].map((a) => a.querySelector('.main b, h2')).find(seen);
-const pageTitle = () => { const h = document.querySelector('main .top h1'); return seen(h) ? h : undefined; };
+  [...document.querySelectorAll(`main a[href="#${CSS.escape(path)}"]`)].map((a) => (isFicha(path) ? a : a.querySelector('.main b, h2'))).find((el) => seen(el, isFicha(path)));
+const pageTitle = (path: string) => {
+  if (isFicha(path)) return document.querySelector<HTMLElement>('.ficha') ?? undefined;
+  const h = document.querySelector('main .top h1'); return seen(h) ? h : undefined;
+};
 let named: HTMLElement | undefined, current: ViewTransition | undefined;
-const name = (el?: HTMLElement) => {
+const name = (el?: HTMLElement, as = 'title') => {
   if (named) named.style.viewTransitionName = '';
   named = el;
-  if (el) el.style.viewTransitionName = 'title';
+  if (el) el.style.viewTransitionName = as;
 };
 
 export function useRoute() {
@@ -71,19 +77,21 @@ export function useRoute() {
     const f = () => {
       const was = stack[pos];
       scrolls.set(pos, scrollY);
-      const move = mark();
+      const moved = mark(), move = moved === 'tab' && turn ? turn : moved;
+      turn = undefined;
       const apply = () => {
         flushSync(() => set(read())); settle(move);
         document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
       };
       document.documentElement.dataset.move = move;
       if (document.startViewTransition && !native && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const item = move === 'back' ? was : read(), morph = move !== 'tab' && /^\/(plano|registro)\/[^/]+$/.test(item) && item !== '/plano/novo';
-        const from = morph ? (move === 'back' ? pageTitle() : linkTitle(item)) : undefined;
-        name(from);
+        const item = move === 'back' ? was : read(), side = move === 'next' || move === 'prev', morph = move !== 'tab' && /^\/(plano|registro|ficha)\/[^/]+$/.test(item) && item !== '/plano/novo';
+        const from = morph ? (side || move === 'back' ? pageTitle(item) : linkTitle(item)) : undefined;
+        const as = isFicha(item) ? 'ficha' : 'title';
+        name(from, as);
         const t = current = document.startViewTransition(() => {
           name(); apply();
-          if (from) name(move === 'back' ? linkTitle(item) : pageTitle());
+          if (from) name(move === 'back' ? linkTitle(item) : pageTitle(item), as);
         });
         t.ready.catch(() => {}); // outra navegação começou antes desta terminar
         t.finished.finally(() => { if (current === t) name(); }).catch(() => {});

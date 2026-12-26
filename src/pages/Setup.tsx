@@ -17,7 +17,7 @@ export function Setup() {
   const p = queue[0], total = done + skipped.length + queue.length;
   if (!p) return (
     <main class="page"><Top title="Tudo pronto" to="/" />
-      <p class="lead">Sua linha do tempo está montada. Você pode completar ou mudar qualquer item em Carro, Plano de manutenção.</p>
+      <p class="lead">Sua linha do tempo está montada. Você pode completar ou mudar qualquer item em Carro, Fichas do carro.</p>
       <div class="actions"><button class="primary" onClick={() => swap('/linha')}>Ver linha do tempo</button></div></main>
   );
   const step = done + skipped.length;

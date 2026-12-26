@@ -1,38 +1,20 @@
 import { useState } from 'preact/hooks';
-import { CalendarPlus, Pencil, Plus } from 'lucide-preact';
+import { CalendarPlus, Pencil } from 'lucide-preact';
 import { data, deliver, remove, save, uid, useData } from '../lib/store';
-import { allStatus, byDateDesc, currentReading, status, type Status } from '../lib/calc';
+import { byDateDesc, currentReading, status, type Status } from '../lib/calc';
 import { addMonths, longDate, today } from '../lib/dates';
 import { km } from '../lib/format';
-import { Choice, Field, KmField, Top, attempt, lateWord, left, toast } from '../ui';
+import { Choice, Field, KmField, Top, attempt, toast } from '../ui';
 import { back, leave, swap } from '../router';
 import { icsFile } from '../lib/ics';
-import type { Plan } from '../lib/types';
+import { partList, partOf } from '../lib/parts';
+import type { PartId, Plan } from '../lib/types';
 import { FutureNode, Node, PastNode } from './Timeline';
 import { Dial } from '../dial';
 import { doneLink } from './Home';
 
 const months = (n: number) => (n % 12 ? `${n} ${n === 1 ? 'mês' : 'meses'}` : `${n / 12} ${n === 12 ? 'ano' : 'anos'}`);
 export const every = (p: Plan) => [p.everyKm && km(p.everyKm), p.everyMonths && months(p.everyMonths)].filter(Boolean).join(' ou ');
-
-export function PlanList() {
-  const all = allStatus(useData(), today());
-  const Group = ({ title, rule }: { title: string; rule: Plan['rule'] }) => {
-    const l = all.filter((s) => s.plan.rule === rule);
-    return l.length ? <section><h2>{title}</h2><div class="rows">{l.map((s) => (
-      <a class="row" key={s.plan.id} href={'#/plano/' + s.plan.id}><span class="main"><b>{s.plan.name}</b><small>{every(s.plan) ? `A cada ${every(s.plan)}` : 'Não repete'}</small></span>
-        <span class={`end ${s.state}`}>{lateWord(s)}{left(s)}</span></a>))}</div></section> : null;
-  };
-  return (
-    <main class="page">
-      <Top title="Plano de manutenção" to="/carro"><a class="icon" href="#/plano/novo" aria-label="Novo item"><Plus /></a></Top>
-      {all.some((s) => s.state === 'falta') && <div class="actions"><a class="primary" href="#/comecar">Preencher o que falta</a></div>}
-      <Group title="Por uso" rule="uso" /><Group title="Por data" rule="data" />
-      {all.length ? <p class="fine">Os intervalos iniciais são comuns no mercado. Confira os do manual do seu carro.</p>
-        : <p class="lead">Nenhum item no plano. Toque em + para criar o primeiro.</p>}
-    </main>
-  );
-}
 
 const dueText = (s: Status) => s.state === 'vencido' ? `O limite era ${[s.dueKm != null && km(s.dueKm), s.dueDate && longDate(s.dueDate)].filter(Boolean).join(' ou ')}.` : (s.dueKm != null && s.dueDate ? `Vence aos ${km(s.dueKm)} ou em ${longDate(s.dueDate)}, o que vier primeiro.`
   : s.dueKm != null ? `Vence aos ${km(s.dueKm)}.` : `Vence em ${longDate(s.dueDate!)}.`) + (s.by === 'km' && s.kmLeft! > 0 ? ` No seu ritmo, por volta de ${longDate(s.etaDate!)}.` : '');
@@ -64,15 +46,17 @@ export function PlanItem({ id }: { id: string }) {
   );
 }
 
-export function PlanEdit({ id }: { id?: string }) {
+export function PlanEdit({ id, part: inPart }: { id?: string; part?: string }) {
   const p = data.plans.find((x) => x.id === id);
   const [name, setName] = useState(p?.name ?? '');
-  const [rule, setRule] = useState<Plan['rule']>(p?.rule ?? 'uso');
+  const [rule, setRule] = useState<Plan['rule']>(p?.rule ?? (inPart === 'documentos' ? 'data' : 'uso'));
   const [ek, setEk] = useState(p?.everyKm);
   const [em, setEm] = useState(p?.everyMonths ? String(p.everyMonths) : '');
   const [bk, setBk] = useState(p?.baseKm);
   const [bd, setBd] = useState(p?.baseDate ?? '');
   const [due, setDue] = useState(p?.dueDate ?? '');
+  const [part, setPart] = useState<PartId | undefined>(p?.part ?? partList.find((x) => x.id === inPart)?.id);
+  const shown = part ?? partOf({ name, rule });
   const [err, setErr] = useState('');
   const hasHistory = data.entries.some((e) => id && e.planIds?.includes(id));
 
@@ -83,7 +67,7 @@ export function PlanEdit({ id }: { id?: string }) {
     if (rule === 'uso' && !ek && !rep) return setErr('Informe um intervalo em km, em meses ou os dois.');
     if (rule === 'uso' && bk != null && !bd && !ek) return setErr('Este item vence por tempo. Informe a data da última vez.');
     if (rule === 'uso' && bd && bk == null && !rep) return setErr('Este item vence por km. Informe a quilometragem da última vez.');
-    const next: Plan = { id: p?.id ?? uid(), name: name.trim(), rule, everyMonths: rep,
+    const next: Plan = { id: p?.id ?? uid(), name: name.trim(), rule, part, everyMonths: rep,
       ...(rule === 'uso' ? { everyKm: ek || undefined, baseKm: bk, baseDate: bd || undefined } : { dueDate: due || undefined }) };
     if (await attempt(() => save('plans', next))) { toast('Item salvo.'); p ? back('/plano/' + p.id) : swap('/plano/' + next.id); }
   };
@@ -109,6 +93,8 @@ export function PlanEdit({ id }: { id?: string }) {
             hint={rule === 'data' ? 'Deixe vazio se não repete.' : undefined} />
           {!p && rule === 'uso' && <><KmField label="Km da última vez (opcional)" value={bk} set={setBk} /><Field label="Data da última vez (opcional)" type="date" max={today()} value={bd} set={setBd} /></>}
         </fieldset>
+        <fieldset class="checks"><legend>Parte do carro</legend>
+          <div>{partList.map((x) => <label key={x.id}><input type="radio" name="part" checked={x.id === shown} onChange={() => setPart(x.id)} /><span>{x.name}</span></label>)}</div></fieldset>
         {err && <p class="error" role="alert">{err}</p>}
         <button class="primary">Salvar</button>
         {p && <button type="button" class="danger" onClick={del}>Tirar do plano</button>}
