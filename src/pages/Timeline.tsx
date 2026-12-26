@@ -100,7 +100,7 @@ export function Timeline({ openKm }: { openKm: () => void }) {
       </div>
       <ol class={intro ? 'tl intro' : 'tl'}>
         {future.map((s, i) => <FutureNode s={s} i={step(future.length - i)} key={s.plan.id} />)}
-        <li class="node now" data-now ref={ref}>
+        <li class="node now panel" data-now ref={ref}>
           <span class="when"><b>Hoje</b></span><span class="dot" aria-hidden="true" />
           <div class="what"><button class="main" onClick={openKm} aria-label={`Hoje, ${km(currentReading(d).km)}. Atualizar quilometragem`}><Odometer value={currentReading(d).km} /><small>km, cerca de {int(kmPerDay(d, now))} por dia</small></button></div>
         </li>

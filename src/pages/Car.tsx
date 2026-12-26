@@ -54,11 +54,17 @@ export function CarPage() {
   const shoot = (f?: File) => f && attempt(async () => { const s = await prepareFile(f); await putFile(s); await saveCar({ ...data.car!, photoId: s.id }); });
   return (
     <main class="page">
-      <header class="head"><H1>Carro</H1><a class="icon" href="#/carro/editar" aria-label="Editar carro"><Pencil /></a></header>
-      <button class={photo ? 'photo' : 'photo none'} onClick={() => cam.current!.click()} aria-label={photo ? 'Trocar foto do carro' : 'Adicionar foto do carro'}>
-        {photo ? <img src={photo} alt="" /> : <span><Camera aria-hidden="true" />Adicionar uma foto</span>}</button>
+      <div class="panel garage">
+        <div class={car.photoId ? 'cover' : undefined}>
+          {photo && <img src={photo} alt={`Foto do ${car.name}`} />}
+          <header class="head"><div><H1>{car.name}</H1>{car.year && <p class="sub">{car.year}</p>}</div>{car.plate && <Plate value={car.plate} />}</header>
+        </div>
+        <div class="pair">
+          <button class="secondary" onClick={() => cam.current!.click()}><Camera aria-hidden="true" />{car.photoId ? 'Trocar foto' : 'Adicionar foto'}</button>
+          <a class="secondary" href="#/carro/editar"><Pencil aria-hidden="true" />Editar</a>
+        </div>
+      </div>
       <input ref={cam} type="file" accept="image/*" hidden onChange={(e) => { shoot(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
-      <div class="head id"><div><h2>{car.name}</h2>{car.year && <p class="sub">{car.year}</p>}</div>{car.plate && <Plate value={car.plate} />}</div>
 
       <div class="rows boxed"><a class="row" href="#/plano"><span class="main"><b>Plano de manutenção</b><small>{d.plans.length} itens acompanhados</small></span><ChevronRight aria-hidden="true" /></a></div>
 

@@ -1,6 +1,7 @@
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { CarFront, ChartNoAxesColumn, Fuel, Gauge, House, Milestone, Plus, Receipt, Ticket, Wrench } from 'lucide-preact';
+import { setTop } from './theme';
 import { go, useRoute } from './router';
 import { useData } from './lib/store';
 import { allStatus } from './lib/calc';
@@ -30,6 +31,7 @@ export function App() {
   const late = d.car ? allStatus(d, today()).filter((s) => s.state === 'vencido').length : 0;
   useEffect(() => { (late ? navigator.setAppBadge?.(late) : navigator.clearAppBadge?.())?.catch(() => {}); }, [late]);
   useEffect(() => { setAdd(false); setKm(false); }, [path]);
+  useEffect(() => setTop(!d.car || ['/', '/gastos', '/carro'].includes(path)), [path, !d.car]);
 
   if (!d.car) return <><Welcome /><Toaster /></>;
   const [, a, b, c] = path.split('/');
@@ -50,7 +52,7 @@ export function App() {
     <>
       {page}
       {isTab && (
-        <nav class="tabs" aria-label="Principal">
+        <nav class="tabs panel" aria-label="Principal">
           {tabs.map(([to, label, Icon], i) => (
             <Fragment key={to}>
               {i === 2 && <button class="add" aria-label="Anotar" onClick={() => setAdd(true)}><span><Plus /></span></button>}

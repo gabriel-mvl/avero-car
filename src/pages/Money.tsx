@@ -19,16 +19,18 @@ export function Money() {
   const cats = r.kinds.filter(([, v]) => v > 0);
   return (
     <main class="page">
+      <div class={peak > 0 ? 'panel lead-in' : undefined}>
       <header class="head"><H1>Gastos</H1>{peak > 0 && <a class="link" href="#/relatorio">Relatório</a>}</header>
       <section class="figure" aria-live="polite"><p>{monthYear(m.month + '-01')}</p><strong>{brl(m.total)}</strong></section>
-      {peak > 0 ? <>
-        <div class="bars" role="group" aria-label="Gasto por mês. Toque num mês para ver os detalhes.">
+      {peak > 0 && <div class="bars" role="group" aria-label="Gasto por mês. Toque num mês para ver os detalhes.">
           <span class="grid" aria-hidden="true"><i>{brl(top).replace(',00', '')}</i></span>
           {ms.map((x, i) => (
             <button key={x.month} style={{ '--i': i }} aria-pressed={i === sel} aria-label={`${monthYear(x.month + '-01')}, ${brl(x.total)}`} title={brl(x.total)} onClick={() => setSel(i)}>
               <span><i style={{ height: `${x.total / top * 100}%` }} /></span><small>{mon(x.month + '-01').slice(0, 1).toUpperCase()}</small>
             </button>))}
-        </div>
+        </div>}
+      </div>
+      {peak > 0 ? <>
         <Metrics r={r} />
         {cats.length > 0 && <dl class="rows figures">{cats.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{brl(v)}</dd></div>)}</dl>}
         <section><h2>Lançamentos</h2>

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'preact/hooks';
 import { ChevronRight } from 'lucide-preact';
 import { data, save, uid, useData } from '../lib/store';
 import { allStatus, consumption, costs, currentReading, range, type Status } from '../lib/calc';
-import { addMonths, ago, daysBetween, longDate, mon, monthName, today } from '../lib/dates';
+import { addMonths, ago, daysBetween, longDate, mon, monthName, monthYear, today } from '../lib/dates';
 import { about, brl, dec1, km } from '../lib/format';
-import { H1, KmField, Odometer, Plate, Progress, Sheet, attempt, lateWord, left, toast } from '../ui';
+import { H1, KmField, Odometer, Plate, Sheet, attempt, lateWord, left, toast } from '../ui';
+import { Dial } from '../dial';
 import { FactRow, byId, usePhoto } from './Car';
 
 export const doneLink = (s: Status) => `#/novo/${s.plan.rule === 'uso' ? 'servico' : 'despesa'}/${s.plan.id}`;
@@ -28,7 +29,7 @@ export function Home({ openKm }: { openKm: () => void }) {
   const all = allStatus(d, now); const known = all.filter((s) => s.state !== 'falta');
   const focus = known[0], rest = known.slice(1, 4);
   const missing = all.length - known.length;
-  const r = currentReading(d); const c = costs(d, now); const avg = consumption(d.entries).average; 
+  const r = currentReading(d); const c = costs(d, now); const avg = consumption(d.entries).average;
   // Com leitura antiga o tanque já mudou: aqui só aparece se ela tiver até 3 dias.
   const reach = daysBetween(r.date, now) <= 3 ? range(d)?.left : undefined;
   const pinned = d.facts.filter((f) => f.pinned && f.value).sort(byId);
@@ -36,31 +37,28 @@ export function Home({ openKm }: { openKm: () => void }) {
 
   return (
     <main class="page home">
-      <div class={car.photoId ? 'cover' : undefined}>
-      {photo && <img src={photo} alt={`Foto do ${car.name}`} />}
-      <header class="head"><H1>{car.name}</H1>{car.plate && <Plate value={car.plate} />}</header>
-
-      <button class="odo" onClick={openKm} aria-label={`${km(r.km)}, atualizado ${ago(r.date)}. Atualizar quilometragem`}>
-        <span><Odometer value={r.km} /><small>km, {ago(r.date)}</small></span><span class="pill">Atualizar</span>
-      </button>
+      <div class="panel cluster">
+        <div class={car.photoId ? 'cover' : undefined}>
+          {photo && <img src={photo} alt={`Foto do ${car.name}`} />}
+          <header class="head"><H1>{car.name}</H1>{car.plate && <Plate value={car.plate} />}</header>
+          <button class="odo" onClick={openKm} aria-label={`${km(r.km)}, atualizado ${ago(r.date)}. Atualizar quilometragem`}>
+            <span><Odometer value={r.km} /><small>km, {ago(r.date)}</small></span><span class="pill">Atualizar</span>
+          </button>
+        </div>
+        {focus ? (
+          <section class={`next ${focus.state}`}>
+            <a href={'#/plano/' + focus.plan.id}>
+              <Dial s={focus} name={focus.plan.name} />
+              <p class="sub">{focus.by === 'km' ? (focus.kmLeft! > 0 ? `Por volta de ${monthYear(focus.etaDate!)}` : `O limite era ${km(focus.dueKm!)}`) : `${focus.state === 'vencido' ? 'O limite era' : 'Vence em'} ${longDate(focus.dueDate!)}`}</p>
+            </a>
+            <a class="primary" href={doneLink(focus)}>{focus.plan.rule === 'uso' ? 'Marcar como feito' : 'Marcar como pago'}</a>
+          </section>
+        ) : (
+          <section class="next"><h2>Quando foi a última troca de óleo?</h2>
+            <p class="sub">Responda sobre cada item e o Avero monta a linha do tempo do seu carro.</p>
+            <a class="primary" href="#/comecar">Montar minha linha</a></section>
+        )}
       </div>
-
-      {focus ? (
-        <section class={`next ${focus.state}`}>
-          <a href={'#/plano/' + focus.plan.id}>
-            <p class="status">{focus.state === 'vencido' ? 'Vencido' : focus.state === 'perto' ? 'Vence em breve' : 'A seguir'}</p>
-            <h2>{focus.plan.name}</h2>
-            <p class="amount">{focus.state !== 'vencido' ? 'em ' : focus.by === 'km' ? 'passou ' : 'venceu há '}<strong>{left(focus)}</strong></p>
-            <Progress s={focus} />
-            <p class="sub">{focus.by === 'km' ? <>{focus.state === 'vencido' ? 'Era' : 'Vence'} aos {km(focus.dueKm!)}{focus.kmLeft! > 0 && <>, por volta de {longDate(focus.etaDate!)}</>}</> : `${focus.state === 'vencido' ? 'O limite era' : 'Vence em'} ${longDate(focus.dueDate!)}`}</p>
-          </a>
-          <a class="primary" href={doneLink(focus)}>{focus.plan.rule === 'uso' ? 'Marcar como feito' : 'Marcar como pago'}</a>
-        </section>
-      ) : (
-        <section class="next"><p class="status">Primeiro passo</p><h2>Quando foi a última troca de óleo?</h2>
-          <p class="sub">Responda sobre cada item e o Avero monta a linha do tempo do seu carro.</p>
-          <a class="primary" href="#/comecar">Montar minha linha</a></section>
-      )}
 
       {rest.length > 0 && (
         <section><h2 class="split"><span>Próximos 12 meses</span><a class="link" href="#/linha">Ver linha</a></h2>

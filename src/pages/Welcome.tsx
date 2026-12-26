@@ -32,9 +32,9 @@ export function Welcome() {
 
   return (
     <main class="page welcome">
-      <p class="brand">Avero</p>
+      <div class="panel lead-in"><p class="brand">Avero</p>
       <h1>A linha do tempo do seu carro</h1>
-      <p class="lead">O que já foi feito, o que vem a seguir e quando. Comece com três informações.</p>
+      <p class="lead">O que já foi feito, o que vem a seguir e quando. Comece com três informações.</p></div>
       <form onSubmit={submit} noValidate>
         <Field label="Modelo ou apelido" value={name} set={setName} placeholder="Onix 1.0" maxLength={40}
           error={tried && !name.trim() ? 'Escreva como você chama o carro.' : undefined} />

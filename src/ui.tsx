@@ -68,11 +68,7 @@ export function Odometer({ value }: { value: number }) {
   );
 }
 
-/** Quanto do intervalo já foi rodado. */
-export function Progress({ s }: { s: Status }) {
-  const p = progress(s);
-  return p == null ? null : <div class={`bar ${s.state}`} aria-hidden="true"><i style={{ transform: `scaleX(${p})` }} /></div>;
-}
+/** Quanto do intervalo já passou, de 0 a 1. */
 export function progress(s: Status) {
   const km = s.by === 'km', from = km ? s.last?.km : s.last?.date;
   if (from == null) return undefined;

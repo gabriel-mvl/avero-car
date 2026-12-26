@@ -4,11 +4,12 @@ import { data, deliver, remove, save, uid, useData } from '../lib/store';
 import { allStatus, byDateDesc, currentReading, status, type Status } from '../lib/calc';
 import { addMonths, longDate, today } from '../lib/dates';
 import { km } from '../lib/format';
-import { Choice, Field, KmField, Progress, Top, attempt, lateWord, left, toast } from '../ui';
+import { Choice, Field, KmField, Top, attempt, lateWord, left, toast } from '../ui';
 import { back, leave, swap } from '../router';
 import { icsFile } from '../lib/ics';
 import type { Plan } from '../lib/types';
 import { FutureNode, Node, PastNode } from './Timeline';
+import { Dial } from '../dial';
 import { doneLink } from './Home';
 
 const months = (n: number) => (n % 12 ? `${n} ${n === 1 ? 'mês' : 'meses'}` : `${n / 12} ${n === 12 ? 'ano' : 'anos'}`);
@@ -45,8 +46,8 @@ export function PlanItem({ id }: { id: string }) {
   return (
     <main class="page">
       <Top title={p.name} to="/linha"><a class="icon" href={`#/plano/${id}/editar`} aria-label="Editar item"><Pencil /></a></Top>
-      {falta ? <p class="lead">Falta saber quando foi a última vez para calcular a próxima.</p> : <section class={`next flat ${s.state}`}>
-        <p class="amount">{s.state !== 'vencido' ? 'Faltam' : s.by === 'km' ? 'Passou' : 'Venceu há'}<strong>{left(s)}</strong></p><Progress s={s} /><p class="sub">{dueText(s)}</p></section>}
+      {falta ? <p class="lead">Falta saber quando foi a última vez para calcular a próxima.</p> : <section class={`panel next flat ${s.state}`}>
+        <Dial s={s} /><p class="sub">{dueText(s)}</p></section>}
       <div class="actions">
         {falta ? <a class="primary" href={`#/plano/${id}/editar`}>Informar</a> : <a class="primary" href={doneLink(s)}>{p.rule === 'uso' ? 'Marcar como feito' : 'Marcar como pago'}</a>}
         {!falta && s.state !== 'vencido' && <button class="secondary" onClick={() => deliver(icsFile(id, `${p.name}: ${data.car!.name}`, s.etaDate!, s.by === 'km' ? `Previsto para ${km(s.dueKm!)}. Data estimada pelo seu ritmo de uso.` : 'Vencimento anotado no Avero.'))}><CalendarPlus aria-hidden="true" />Lembrar no calendário</button>}
