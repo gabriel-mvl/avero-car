@@ -3,7 +3,7 @@ import { addMonths, daysBetween } from '../src/lib/dates';
 import { parseNum, showPlate } from '../src/lib/format';
 import { allStatus, consumption, costs, estimateKm, monthly, range, report, reportCsv, yearReport, currentReading, kmPerDay, status } from '../src/lib/calc';
 import { partOf, partsOf } from '../src/lib/parts';
-import { seedPlans } from '../src/lib/seeds';
+import { newSeeds, seedPlans } from '../src/lib/seeds';
 import type { Data, Entry, Plan } from '../src/lib/types';
 
 const car = { name: 'Onix', plate: 'ABC1D23', startKm: 80000, startDate: '2026-01-01' };
@@ -157,10 +157,22 @@ describe('partes do carro', () => {
     const g: Record<string, string[]> = {};
     for (const p of seedPlans()) (g[partOf(p)] ??= []).push(p.name);
     expect(g).toEqual({
-      motor: ['Óleo e filtro do motor', 'Filtro de ar do motor', 'Líquido de arrefecimento', 'Velas de ignição'],
+      motor: ['Óleo e filtro do motor', 'Filtro de ar do motor', 'Correia dentada', 'Líquido de arrefecimento', 'Velas de ignição'],
       cabine: ['Filtro de cabine'], rodas: ['Rodízio de pneus', 'Alinhamento e balanceamento'],
       freios: ['Pastilhas de freio', 'Fluido de freio'], eletrica: ['Bateria'], documentos: ['IPVA', 'Licenciamento', 'Seguro', 'CNH'],
     });
+  });
+  it('leva a correia dentada uma vez a quem já tinha o carro', () => {
+    const names = (plans: Plan[], seeds?: number) => newSeeds({ car: { ...car, seeds }, plans }).map((p) => p.name);
+    const own = (name: string): Plan => ({ ...oil, name });
+    expect(names([oil])).toEqual(['Correia dentada']);
+    expect(names([own('Correia do alternador')])).toEqual(['Correia dentada']);
+    expect(names([own('Kit correia dentada')])).toEqual([]);
+    expect(names([oil], 2)).toEqual([]);
+  });
+  it('conta de 0 km uma correia nunca trocada', () => {
+    const belt: Plan = { ...oil, name: 'Correia dentada', everyKm: 60000, everyMonths: 48, baseKm: 0, baseDate: '2023-01-01' };
+    expect(status(belt, mk([], [belt]), '2026-01-01')).toMatchObject({ state: 'vencido', dueKm: 60000 });
   });
   it('reconhece nomes livres e respeita a escolha', () => {
     expect([of('Correia dentada'), of('Óleo do câmbio'), of('Motor de arranque'), of('Discos de freio'), of('Revisão geral'), of('Garantia', 'data')])

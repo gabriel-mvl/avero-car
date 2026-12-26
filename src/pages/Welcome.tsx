@@ -1,6 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { save, saveCar, readBackup, restore } from '../lib/store';
-import { seedFacts, seedPlans } from '../lib/seeds';
+import { SEEDS, seedFacts, seedPlans } from '../lib/seeds';
 import { today } from '../lib/dates';
 import { normPlate } from '../lib/format';
 import { Field, KmField, Plate, attempt, toast } from '../ui';
@@ -19,7 +19,7 @@ export function Welcome() {
     await attempt(async () => {
       await save('plans', ...seedPlans());
       await save('facts', ...seedFacts());
-      await saveCar({ name: name.trim(), plate, startKm: km, startDate: today() });
+      await saveCar({ name: name.trim(), plate, startKm: km, startDate: today(), seeds: SEEDS });
       navigator.storage?.persist?.().catch(() => {});
       go('/comecar');
     });

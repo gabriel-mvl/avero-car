@@ -2,6 +2,7 @@ import { openDB, type IDBPDatabase } from 'idb';
 import { useEffect, useState } from 'preact/hooks';
 import type { Car, Data, Entry, Fact, Plan, StoredFile } from './types';
 import { today, toISO } from './dates';
+import { SEEDS, newSeeds } from './seeds';
 
 type Kinds = { plans: Plan; entries: Entry; facts: Fact };
 let db: IDBPDatabase;
@@ -25,6 +26,16 @@ export async function load() {
     db.get('meta', 'car'), db.getAll('plans'), db.getAll('entries'), db.getAll('facts'),
   ]);
   data = { car, plans, entries, facts };
+  await grow().catch(console.error); // sem espaço para gravar, o app abre como estava
+}
+
+/** Leva itens iniciais novos a um carro já cadastrado, ou a um backup antigo. */
+async function grow() {
+  if (!data.car || (data.car.seeds ?? 1) >= SEEDS) return;
+  const car = { ...data.car, seeds: SEEDS }, add = newSeeds(data);
+  const tx = db.transaction(['meta', 'plans'], 'readwrite');
+  await Promise.all([tx.objectStore('meta').put(car, 'car'), ...add.map((p) => tx.objectStore('plans').put(p)), tx.done]);
+  data = { ...data, car, plans: [...data.plans, ...add] };
 }
 
 export function useData() {
@@ -115,6 +126,7 @@ export async function restore(b: Backup) {
   }
   await Promise.all([...all, tx.done]);
   data = { car, plans: b.plans, entries: b.entries, facts: b.facts };
+  await grow().catch(console.error);
   emit();
 }
 

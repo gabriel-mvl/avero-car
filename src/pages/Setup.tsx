@@ -7,6 +7,7 @@ import type { Plan } from '../lib/types';
 import { Field, KmField, Top, attempt, toast } from '../ui';
 import { swap } from '../router';
 import { every } from './Plan';
+import { isBelt } from '../lib/seeds';
 
 /** Uma pergunta por vez, só sobre o que ainda não tem base de cálculo. */
 export function Setup() {
@@ -46,6 +47,7 @@ function Step({ p, ok, skip }: { p: Plan; ok: () => void; skip: () => void }) {
   return (
     <form onSubmit={submit} noValidate>
       <p class="lead">{use ? `Quando foi a última vez? Costuma ser a cada ${every(p)}, mas confira no manual do seu carro.` : 'Quando é o próximo vencimento?'}</p>
+      {use && isBelt(p.name) && <p class="sub">Se nunca trocou, informe quando o carro saiu novo e 0 km. Alguns motores usam corrente no lugar da correia: nesse caso, toque em “Não quero acompanhar isso”.</p>}
       <Field label={use ? 'Data, mesmo aproximada' : 'Vence em'} type="date" max={use ? now : undefined} value={date} set={(v) => { setDate(v); setErr(''); }} error={err || undefined} />
       {use && p.everyKm && <KmField label="Quilometragem na época (opcional)" value={k} set={setK} hint={k == null && guess != null ? `Se não souber, usaremos cerca de ${km(guess)}, pelo seu ritmo.` : undefined} />}
       <button class="primary">Salvar e continuar</button>

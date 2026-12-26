@@ -2,6 +2,7 @@ export type Car = {
   name: string; plate: string; year?: string;
   startKm: number; startDate: string; lastBackup?: string; photoId?: string;
   tank?: number; // litros
+  seeds?: number; // versão dos itens iniciais que este carro já recebeu
 };
 
 export type PartId = 'motor' | 'freios' | 'rodas' | 'transmissao' | 'eletrica' | 'cabine' | 'documentos' | 'outros';
