@@ -1,9 +1,14 @@
+/// <reference types="node" />
 import { describe, expect, it } from 'vitest';
 import { addMonths, daysBetween } from '../src/lib/dates';
 import { parseNum, showPlate } from '../src/lib/format';
 import { allStatus, consumption, costs, estimateKm, monthly, range, report, reportCsv, yearReport, currentReading, kmPerDay, status } from '../src/lib/calc';
 import { partOf, partsOf } from '../src/lib/parts';
 import { newSeeds, seedPlans } from '../src/lib/seeds';
+import { readFileSync } from 'node:fs';
+import { expensesPdf, maintenancePdf } from '../src/pdf/reports';
+import { clean } from '../src/pdf/sheet';
+import { servicesIn } from '../src/lib/services';
 import type { Data, Entry, Plan } from '../src/lib/types';
 
 const car = { name: 'Onix', plate: 'ABC1D23', startKm: 80000, startDate: '2026-01-01' };
@@ -185,4 +190,29 @@ describe('partes do carro', () => {
     expect(partsOf({ ...e, planIds: ['o'] }, [oil])).toEqual(['motor']);
     expect(partsOf({ ...e, type: 'despesa', title: 'Lavagem' }, [])).toEqual([]);
   });
+});
+
+describe('relatórios em PDF', () => {
+  const file = (n: string) => { const b = readFileSync(`src/pdf/archivo-${n}.ttf`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer; };
+  const fonts = { texto: file('texto'), forte: file('forte'), titulo: file('titulo') };
+  const pages = (b: ArrayBuffer) => { const s = Buffer.from(b).toString('latin1'); expect(s.startsWith('%PDF')).toBe(true); return s.match(/\/Type \/Page\b/g)!.length; };
+  const many: Entry[] = Array.from({ length: 80 }, (_, i) => ({ id: `s${i}`, type: 'servico', date: `20${20 + (i % 7)}-0${1 + (i % 9)}-10`, km: 80000 + i, cost: 100, title: `Serviço ${i} 🚗`, notes: 'Peça original. '.repeat(i % 12), place: 'Oficina' }));
+  it('gera com muito, pouco ou nenhum dado', () => {
+    const o = { period: 'tudo' as const, values: true, plate: true, now: '2026-12-28' };
+    expect(pages(maintenancePdf(mk(), o, fonts))).toBe(1);
+    expect(pages(maintenancePdf(mk(many, [oil, ...seedPlans()]), o, fonts))).toBeGreaterThan(3);
+    expect(pages(maintenancePdf(mk(many), { ...o, values: false, plate: false, period: 'ano' }, fonts))).toBeGreaterThan(0);
+    expect(pages(expensesPdf(mk(), 2026, '2026-12-28', fonts))).toBe(1);
+    expect(pages(expensesPdf(mk(many), 2025, '2026-12-28', fonts))).toBeGreaterThan(0);
+  });
+  it('compara combustíveis num carro flex', () => {
+    const fill = (i: number): Entry => ({ id: `f${i}`, type: 'combustivel', date: `2026-0${1 + (i % 9)}-05`, km: 81000 + i * 400, cost: 200, liters: 40, full: i % 4 !== 3, fuel: ['Etanol', 'Gasolina', 'GNV'][i % 3] });
+    expect(pages(expensesPdf(mk(Array.from({ length: 9 }, (_, i) => fill(i))), 2026, '2026-12-28', fonts))).toBeGreaterThan(1);
+  });
+  it('recorta os serviços pelo período', () => {
+    const e = (date: string): Entry => ({ id: date, type: 'servico', date });
+    const d = mk([e('2024-05-01'), e('2025-12-28'), e('2025-12-29'), e('2026-01-01'), { ...e('2026-02-01'), type: 'despesa' }]);
+    expect(['tudo', '12m', 'ano'].map((p) => servicesIn(d, p as 'tudo', '2026-12-28').length)).toEqual([4, 2, 1]);
+  });
+  it('tira o que a fonte não tem', () => { expect(clean('Óleo 🚗 5W-30\nfeito\u00a0“ok”')).toBe('Óleo 5W-30 feito “ok”'); });
 });

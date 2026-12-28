@@ -66,7 +66,9 @@ export function CarPage() {
       </div>
       <input ref={cam} type="file" accept="image/*" hidden onChange={(e) => { shoot(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
 
-      <div class="rows boxed"><a class="row" href="#/plano"><span class="main"><b>Fichas do carro</b><small>{d.plans.length} itens acompanhados</small></span><ChevronRight aria-hidden="true" /></a></div>
+      <div class="rows boxed"><a class="row" href="#/plano"><span class="main"><b>Fichas do carro</b><small>{d.plans.length} itens acompanhados</small></span><ChevronRight aria-hidden="true" /></a>
+        <a class="row" href="#/relatorio/manutencao"><span class="main"><b>Relatório de manutenção</b></span><ChevronRight aria-hidden="true" /></a>
+        <a class="row" href="#/relatorio"><span class="main"><b>Relatório de gastos e consumo</b></span><ChevronRight aria-hidden="true" /></a></div>
 
       <section><h2 class="split"><span>Ficha</span><a class="icon" href="#/carro/novo" aria-label="Nova informação"><Plus /></a></h2>
         <div class="rows">{facts.map((f) => <FactRow f={f} edit key={f.id} />)}</div></section>

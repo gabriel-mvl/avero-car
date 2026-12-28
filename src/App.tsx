@@ -14,6 +14,7 @@ import { Timeline } from './pages/Timeline';
 import { ReportPage } from './pages/Report';
 import { Money } from './pages/Money';
 import { Ficha, Fichas } from './pages/Fichas';
+import { MaintenanceReport } from './pages/Pdf';
 import { PlanEdit, PlanItem } from './pages/Plan';
 import { EntryForm, EntryView } from './pages/Entries';
 import { CarEdit, CarPage, FactEdit } from './pages/Car';
@@ -42,7 +43,7 @@ export function App() {
   else if (a === 'ficha') page = <Ficha id={b as PartId} />;
   else if (a === 'linha' || a === 'historico') page = <Timeline openKm={openKm} />;
   else if (a === 'gastos') page = <Money />;
-  else if (a === 'relatorio') page = <ReportPage />;
+  else if (a === 'relatorio') page = b === 'manutencao' ? <MaintenanceReport /> : <ReportPage />;
   else if (a === 'comecar') page = <Setup />;
   else if (a === 'novo') page = <EntryForm key={path} type={b as EntryType | 'pedagio'} planId={c} />;
   else if (a === 'registro') page = c === 'editar' ? <EntryForm key={b} id={b} /> : <EntryView key={b} id={b} />;

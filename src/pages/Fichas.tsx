@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { Armchair, BatteryCharging, CircleDot, Cog, Disc3, FileText, Plus, Wrench } from 'lucide-preact';
+import { Armchair, BatteryCharging, ChevronRight, CircleDot, Cog, Disc3, FileText, Plus, Wrench } from 'lucide-preact';
 import { useData } from '../lib/store';
 import { allStatus, byDateDesc, type Status } from '../lib/calc';
 import { partList, partOf, partsOf } from '../lib/parts';
@@ -41,6 +41,7 @@ export function Fichas() {
             {s ? <><strong>{lateWord(s)}{left(s)}</strong><small>{s.plan.name}</small></> : <small>{items.length ? 'Falta informar' : 'Só histórico'}</small>}
           </a>);
       })}</div>
+      <div class="rows boxed"><a class="row" href="#/relatorio/manutencao"><span class="main"><b>Relatório de manutenção</b><small>PDF com a situação e o histórico</small></span><ChevronRight aria-hidden="true" /></a></div>
       {d.plans.length ? <p class="fine">Os intervalos iniciais são comuns no mercado. Confira os do manual do seu carro.</p>
         : <p class="lead">Nenhum item no plano. Toque em + para criar o primeiro.</p>}
     </main>

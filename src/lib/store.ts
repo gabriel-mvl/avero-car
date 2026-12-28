@@ -132,12 +132,18 @@ export async function restore(b: Backup) {
 
 /** Compartilha (iOS, Android) ou baixa o arquivo. Devolve false se a pessoa cancelou. */
 export async function deliver(file: File): Promise<boolean> {
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return true; }
-    catch (e) { if ((e as Error).name === 'AbortError') return false; }
-  }
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) return share(file);
+  download(file);
+  return true;
+}
+export async function share(file: File): Promise<boolean> {
+  try { await navigator.share({ files: [file] }); return true; }
+  catch (e) { if ((e as Error).name === 'AbortError') return false; }
+  download(file);
+  return true;
+}
+export function download(file: File) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-  return true;
 }

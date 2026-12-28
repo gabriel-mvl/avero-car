@@ -225,7 +225,7 @@ a.row:active, .what:active, .menu button:active, .duo:active { opacity: .55; }
 .month h2 { font-size: 1.25rem; } .month h2 > span:first-child { text-transform: capitalize; } .month h2 > span:last-child { font-variant-numeric: tabular-nums; }
 .month .figures > div { min-height: 44px; padding: 6px 0; }
 
-.printonly { display: none; }
+
 @media (max-width: 379px) { .metrics dt { font-size: .8125rem; } }
 
 /* Botões */
@@ -235,6 +235,7 @@ a.row:active, .what:active, .menu button:active, .duo:active { opacity: .55; }
 .danger { color: var(--late); } .danger.solid { background: #a52a1a; color: #fff; } .quiet { color: var(--accent); }
 .primary:active, .secondary:active, .danger:active, .quiet:active { transform: scale(.98); }
 button:disabled { opacity: .45; cursor: default; }
+.opts { display: grid; gap: var(--s2); margin-block: var(--s4); }
 .actions { display: grid; gap: 12px; margin-top: var(--s4); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .sub + .pair { margin-top: var(--s3); }
 .pair > :only-child { grid-column: 1 / -1; }
@@ -333,7 +334,7 @@ details[open] summary { margin-bottom: 12px; }
 @media print {
   .tabs, .toaster, .noprint, .icon { display: none !important; }
   html { font-size: 10.5pt; background: #fff; } .page { max-width: none; padding: 0; } section { margin-top: 20px; }
-  .printonly { display: block; } .stepper { margin-top: 12px; }
+  .stepper { margin-top: 12px; }
   .months { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; margin-top: 24px; } .month { break-inside: avoid; margin: 0; }
   .rows > *, .month .figures > div { min-height: 0; padding: 5px 0; } .metrics > div { padding-block: 6px; }
 }

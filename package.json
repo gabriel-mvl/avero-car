@@ -12,11 +12,13 @@
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
     "idb": "^8.0.4",
+    "jspdf": "^4.2.1",
     "lucide-preact": "^1.96.0",
     "preact": "^11.3.0"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
     "typescript": "^5.9.3",
     "vite": "^7.3.8",
     "vite-plugin-pwa": "^2.0.0",

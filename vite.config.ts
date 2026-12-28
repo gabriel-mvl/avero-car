@@ -5,12 +5,13 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   // Caminho relativo: funciona em usuario.github.io/avero-car e em domínio próprio.
   base: './',
+  resolve: { alias: Object.fromEntries(['html2canvas', 'dompurify', 'canvg'].map((m) => [m, new URL('./src/pdf/none.ts', import.meta.url).pathname])) },
   plugins: [
     preact(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}', '**/archivo-latin-wdth*.woff2'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,ttf}', '**/archivo-latin-wdth*.woff2'] },
       manifest: {
         id: './', name: 'Avero, caderno do carro', short_name: 'Avero',
         description: 'Revisões, manutenção, abastecimentos e informações do seu carro.',
