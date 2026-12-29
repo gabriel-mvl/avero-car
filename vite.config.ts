@@ -24,6 +24,7 @@ export default defineConfig({
         ],
         shortcuts: [
           { name: 'Abastecimento', url: './#/novo/combustivel' },
+          { name: 'Etanol ou gasolina', url: './#/combustivel' },
           { name: 'Pedágio', url: './#/novo/pedagio' },
           { name: 'Serviço', url: './#/novo/servico' },
         ],

@@ -81,17 +81,18 @@ export function consumption(entries: Entry[]) {
   const fuel = entries.filter((e) => e.type === 'combustivel' && e.km != null && e.liters)
     .sort((a, b) => a.km! - b.km!);
   const per = new Map<string, number>();
-  const tanks: { date: string; km: number; liters: number; fuel?: string }[] = []; // fuel: o que estava no tanque
-  let from: number | undefined, fuelIn: string | undefined, liters = 0, dist = 0, used = 0;
+  const tanks: { date: string; km: number; liters: number; fuel?: string; mixed?: boolean }[] = []; // fuel: o que estava no tanque; mixed: recebeu outro no caminho
+  let from: number | undefined, fuelIn: string | undefined, mixed = false, liters = 0, dist = 0, used = 0;
   for (const e of fuel) {
     if (from != null) liters += e.liters!;
+    if (!e.full && e.fuel !== fuelIn) mixed = true;
     if (e.full) {
       if (from != null && e.km! > from && liters > 0) {
         per.set(e.id, (e.km! - from) / liters);
-        tanks.push({ date: e.date, km: e.km! - from, liters, fuel: fuelIn });
+        tanks.push({ date: e.date, km: e.km! - from, liters, fuel: fuelIn, mixed: mixed || undefined });
         dist += e.km! - from; used += liters;
       }
-      from = e.km; fuelIn = e.fuel; liters = 0;
+      from = e.km; fuelIn = e.fuel; liters = 0; mixed = false;
     }
   }
   return { per, tanks, average: used ? dist / used : undefined };
@@ -129,6 +130,33 @@ export function range(d: Data) {
   // Zerado ou acima do tanque: faltou anotar um abastecimento ou a leitura foi corrigida. Melhor não chutar.
   const ok = left > 0 && now.km >= at;
   return { full: cap * perLiter, left: ok ? left * perLiter : undefined, date: now.date };
+}
+
+const RECENT = 3;
+/** Consumo recente com um combustível: os últimos tanques medidos, sem os que misturaram outro. */
+export function recent(entries: Entry[], fuel: string) {
+  const l = consumption(entries).tanks.filter((t) => t.fuel === fuel && !t.mixed).slice(-RECENT);
+  if (!l.length) return undefined;
+  return { perLiter: l.reduce((s, t) => s + t.km, 0) / l.reduce((s, t) => s + t.liters, 0), tanks: l.length, date: l.at(-1)!.date };
+}
+
+/** Último preço por litro pago por um combustível. */
+export function lastPrice(entries: Entry[], fuel: string) {
+  const e = entries.filter((x) => x.type === 'combustivel' && x.fuel === fuel && x.cost && x.liters).sort(byDateDesc)[0];
+  return e && e.cost! / e.liters!;
+}
+
+/** Regra de bolso: o etanol rende cerca de 70% da gasolina. Só entra quando falta medir um dos dois. */
+export const RULE = 0.7;
+export function ethanolOrGas(price: { e: number; g: number }, perLiter: { e?: number; g?: number }) {
+  const { e, g } = perLiter, ratio = e && g ? e / g : RULE;
+  const kmE = e ?? (g && g * RULE), kmG = g ?? (e && e / RULE);
+  // Diferença relativa do custo por km: vale mesmo sem nenhum consumo medido.
+  const diff = price.e / ratio / price.g - 1;
+  return {
+    best: Math.abs(diff) < 0.01 ? 'igual' as const : diff < 0 ? 'Etanol' as const : 'Gasolina' as const,
+    ratio, limit: price.g * ratio, costE: kmE && price.e / kmE, costG: kmG && price.g / kmG,
+  };
 }
 
 export function costs(d: Data, today: string) {

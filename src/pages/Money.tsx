@@ -6,6 +6,7 @@ import { about, brl, dec1, int } from '../lib/format';
 import { H1 } from '../ui';
 import { titleOf } from './Entries';
 import { Metrics } from './Report';
+import { FuelLink } from './Fuel';
 
 /** Teto "redondo" para o eixo não encostar na maior barra. */
 const ceil = (n: number) => { const p = 10 ** Math.floor(Math.log10(n)); return [1, 2, 2.5, 5, 10].map((x) => x * p).find((x) => x >= n)!; };
@@ -61,7 +62,7 @@ function Consumption() {
   const d = useData(); const { per, average } = consumption(d.entries); const reach = range(d);
   const pts = d.entries.filter((e) => per.has(e.id)).sort(byDateDesc).slice(0, 12).reverse().map((e) => ({ e, v: per.get(e.id)! }));
   const [sel, setSel] = useState<string>();
-  if (!pts.length) return <section><h2>Consumo</h2><p class="sub">Aparece a partir do segundo abastecimento com tanque cheio.</p></section>;
+  if (!pts.length) return <section><h2>Consumo</h2><p class="sub">Aparece a partir do segundo abastecimento com tanque cheio.</p><FuelLink /></section>;
   const cur = pts.find((p) => p.e.id === sel) ?? pts.at(-1)!;
   const lo = Math.floor(Math.min(...pts.map((p) => p.v)) - 0.5), hi = Math.ceil(Math.max(...pts.map((p) => p.v)) + 0.5);
   const x = (i: number) => (i + 0.5) / pts.length * 100, y = (v: number) => (1 - (v - lo) / (hi - lo)) * 100;
@@ -77,6 +78,7 @@ function Consumption() {
       {reach ? <dl class="rows figures"><div><dt>Autonomia do tanque<small>Pelo último tanque medido</small></dt><dd>{about(reach.full)}</dd></div>
         {reach.left != null && <div><dt>Ainda dá para rodar<small>Na leitura do painel de {shortDate(reach.date)}</small></dt><dd>{about(reach.left)}</dd></div>}</dl>
         : !d.car!.tank && <a class="link" href="#/carro/editar">Informar a capacidade do tanque</a>}
+      <FuelLink />
     </section>
   );
 }

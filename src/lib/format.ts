@@ -21,6 +21,12 @@ export function parseNum(s: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** Preço por litro: "5,89" ou só os dígitos da bomba, "589" e "5899". */
+export function parsePrice(s: string): number | undefined {
+  const t = s.trim(), n = /^\d{3,4}$/.test(t) ? Number(t) / 10 ** (t.length - 1) : parseNum(t);
+  return n && n > 0 && n < 100 ? n : undefined;
+}
+
 export const digits = (s: string): number | undefined => {
   const d = s.replace(/\D/g, '');
   return d ? Number(d) : undefined;

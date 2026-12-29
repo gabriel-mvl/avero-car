@@ -88,7 +88,7 @@ export function left(s: Status) {
 
 type FieldProps = {
   type?: 'text' | 'date' | 'tel'; inputMode?: 'numeric' | 'decimal'; placeholder?: string; maxLength?: number; max?: string;
-  list?: string; autoCapitalize?: 'characters'; spellcheck?: boolean; autoFocus?: boolean;
+  list?: string; autoCapitalize?: 'characters'; spellcheck?: boolean; onBlur?: () => void; autoFocus?: boolean;
   label: string; value: string; set: (v: string) => void; unit?: string; pre?: string; hint?: ComponentChildren; error?: string;
 };
 export function Field({ label, value, set, unit, pre, hint, error, ...rest }: FieldProps) {

@@ -1,9 +1,9 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest';
 import { addMonths, daysBetween } from '../src/lib/dates';
-import { parseNum, showPlate } from '../src/lib/format';
+import { parseNum, parsePrice, showPlate } from '../src/lib/format';
 import { allStatus, consumption, costs, estimateKm, monthly, range, report, reportCsv, yearReport, currentReading, kmPerDay, status } from '../src/lib/calc';
-import { lastTank } from '../src/lib/calc';
+import { ethanolOrGas, lastPrice, lastTank, recent } from '../src/lib/calc';
 import { partOf, partsOf } from '../src/lib/parts';
 import { newSeeds, seedPlans } from '../src/lib/seeds';
 import { readFileSync } from 'node:fs';
@@ -164,6 +164,28 @@ describe('autonomia do tanque', () => {
     expect(range(mkT([base[0]]))).toBeUndefined();
     expect(range(mkT([...base, at(82000)]))!.left).toBeUndefined();
   });
+});
+
+describe('etanol ou gasolina', () => {
+  const fill = (id: string, km: number, liters: number, fuel: string, full = true): Entry => ({ id, type: 'combustivel', date: `2026-02-${id.padStart(2, '0')}`, km, liters, full, fuel, cost: liters * 5 });
+  it('usa os três últimos tanques de cada um e ignora misturas', () => {
+    const l = [fill('1', 80000, 40, 'Gasolina'), fill('2', 80200, 40, 'Gasolina'), fill('3', 80600, 40, 'Gasolina'), fill('4', 81000, 40, 'Gasolina'), fill('5', 81400, 40, 'Etanol'),
+      fill('6', 81680, 40, 'Etanol'), fill('7', 81800, 20, 'Gasolina', false), fill('8', 82080, 20, 'Etanol')];
+    expect(recent(l, 'Gasolina')).toMatchObject({ perLiter: 10, tanks: 3 }); // o primeiro, de 5 km/l, já ficou para trás
+    expect(recent(l, 'Etanol')).toMatchObject({ perLiter: 7, tanks: 1 });
+    expect(recent(l, 'Diesel')).toBeUndefined(); expect(lastPrice(l, 'Etanol')).toBe(5);
+  });
+  it('decide pelo custo por km', () => {
+    expect(ethanolOrGas({ e: 4, g: 6 }, { e: 7.5, g: 10 })).toMatchObject({ best: 'Etanol', limit: 4.5, costG: 0.6 });
+    expect(ethanolOrGas({ e: 4.4, g: 6 }, { e: 7, g: 10 }).best).toBe('Gasolina');
+    expect(ethanolOrGas({ e: 4.21, g: 6 }, { e: 7, g: 10 }).best).toBe('igual');
+  });
+  it('sem histórico, vale a regra dos 70%', () => {
+    const r = ethanolOrGas({ e: 4, g: 6 }, {}); expect(r.best).toBe('Etanol'); expect(r.costE).toBeUndefined();
+    expect(ethanolOrGas({ e: 4, g: 6 }, { g: 10 }).costE).toBeCloseTo(4 / 7);
+    expect(ethanolOrGas({ e: 4, g: 6 }, { e: 7 }).costG).toBeCloseTo(0.6);
+  });
+  it('lê o preço da bomba', () => { expect(['5,89', '589', '5899', '5.89', '0', 'x', '6'].map(parsePrice)).toEqual([5.89, 5.89, 5.899, 5.89, undefined, undefined, 6]); });
 });
 
 describe('partes do carro', () => {

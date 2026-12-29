@@ -6,6 +6,7 @@ import { addMonths, ago, daysBetween, longDate, mon, monthName, monthYear, today
 import { about, brl, dec1, km } from '../lib/format';
 import { H1, KmField, Odometer, Plate, Sheet, attempt, lateWord, left, toast } from '../ui';
 import { Dial } from '../dial';
+import { FuelLink } from './Fuel';
 import { FactRow, byId, usePhoto } from './Car';
 
 export const doneLink = (s: Status) => `#/novo/${s.plan.rule === 'uso' ? 'servico' : 'despesa'}/${s.plan.id}`;
@@ -28,7 +29,7 @@ function YearAhead({ list, now }: { list: Status[]; now: string }) {
 function Autonomy({ now }: { now: string }) {
   const d = useData(), t = lastTank(d.entries), reach = range(d), read = currentReading(d).date;
   const head = <h2 class="split"><span>Autonomia</span><a class="link" href={t ? '#/gastos' : '#/novo/combustivel'}>{t ? 'Ver consumo' : 'Anotar'}</a></h2>;
-  if (!t) return <section>{head}<p class="sub">{d.entries.some((e) => e.type === 'combustivel' && e.full) ? 'Falta mais um abastecimento com tanque cheio para medir o consumo.' : 'Anote dois abastecimentos com tanque cheio e o consumo aparece aqui.'}</p></section>;
+  if (!t) return <section>{head}<p class="sub">{d.entries.some((e) => e.type === 'combustivel' && e.full) ? 'Falta mais um abastecimento com tanque cheio para medir o consumo.' : 'Anote dois abastecimentos com tanque cheio e o consumo aparece aqui.'}</p><FuelLink /></section>;
   const unit = t.fuel === 'GNV' ? 'km/m³' : 'km/l', pct = Math.round(Math.abs(t.change ?? 0) * 100);
   const word = t.change == null ? '' : !pct ? 'Igual à sua média' : `${pct}% ${t.change > 0 ? 'acima' : 'abaixo'} da sua média`;
   // Com leitura antiga o tanque já mudou: o que resta só aparece se ela tiver até 3 dias.
@@ -40,6 +41,7 @@ function Autonomy({ now }: { now: string }) {
       {reach ? <dl class="metrics"><div><dt>Tanque cheio roda</dt><dd>{about(reach.full)}</dd></div>
         <div><dt>Ainda roda cerca de</dt><dd class={fresh && reach.left != null ? '' : 'none'}>{!fresh ? 'Atualize o km' : reach.left != null ? about(reach.left) : 'Sem dados'}</dd></div></dl>
         : !d.car!.tank && <a class="link" href="#/carro/editar">Informar a capacidade do tanque</a>}
+      <FuelLink />
     </section>
   );
 }

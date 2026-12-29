@@ -235,6 +235,14 @@ a.row:active, .what:active, .menu button:active, .duo:active { opacity: .55; }
 .danger { color: var(--late); } .danger.solid { background: #a52a1a; color: #fff; } .quiet { color: var(--accent); }
 .primary:active, .secondary:active, .danger:active, .quiet:active { transform: scale(.98); }
 button:disabled { opacity: .45; cursor: default; }
+/* Etanol ou gasolina */
+.metrics + .boxed { margin-top: calc(-1 * var(--s2)); border-top: 0; }
+.prices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.verdict { margin-top: var(--s4); padding: 20px; border-radius: 28px; }
+.verdict > strong { display: block; font-size: 2.75rem; line-height: 1.1; font-weight: 420; font-stretch: 112%; letter-spacing: -.03em; margin: 2px 0 6px; }
+.verdict .metrics { margin: var(--s3) 0; } .verdict .metrics dt { color: var(--muted); }
+.fuel { padding: 14px 0; } .fuel p { display: flex; justify-content: space-between; align-items: baseline; } .fuel .bar { display: block; margin: 8px 0; }
+.fuel b { font-weight: 580; } .fuel strong { font-size: 1.375rem; font-weight: 460; font-stretch: 112%; letter-spacing: -.02em; } .fuel strong.none { font-size: 1rem; color: var(--muted); font-weight: 400; } .fuel small { color: var(--muted); font-size: .9375rem; }
 .opts { display: grid; gap: var(--s2); margin-block: var(--s4); }
 .actions { display: grid; gap: 12px; margin-top: var(--s4); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .sub + .pair { margin-top: var(--s3); }
