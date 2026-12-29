@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addMonths, daysBetween } from '../src/lib/dates';
 import { parseNum, showPlate } from '../src/lib/format';
 import { allStatus, consumption, costs, estimateKm, monthly, range, report, reportCsv, yearReport, currentReading, kmPerDay, status } from '../src/lib/calc';
+import { lastTank } from '../src/lib/calc';
 import { partOf, partsOf } from '../src/lib/parts';
 import { newSeeds, seedPlans } from '../src/lib/seeds';
 import { readFileSync } from 'node:fs';
@@ -148,6 +149,15 @@ describe('autonomia do tanque', () => {
   it('usa o consumo do combustível que está no tanque', () => {
     const flex = [fill('1', 80400, 40, true, 'Etanol'), fill('2', 80680, 40), fill('3', 81080, 40, true, 'Etanol')]; // etanol 7, gasolina 10
     expect(range(mkT([...flex, at(81080)]))!.full).toBeCloseTo(308);
+  });
+  it('recalcula a cada tanque completo', () => {
+    const three = [...base, fill('3', 81280, 40)]; // o último fez 12 km/l
+    expect(range(mkT(three))!.full).toBeCloseTo(528);
+    const t = lastTank(three)!;
+    expect(t).toMatchObject({ perLiter: 12, average: 10 }); expect(t.change).toBeCloseTo(0.2);
+    expect(range(mkT([...three, fill('4', 81500, 10, false)]))!.full).toBeCloseTo(528); // parcial não muda
+    expect(lastTank(base)!.average).toBeUndefined();
+    expect(lastTank([base[0]])).toBeUndefined();
   });
   it('não chuta sem dados suficientes', () => {
     expect(range({ ...mk(base) })).toBeUndefined();

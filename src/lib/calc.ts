@@ -97,9 +97,18 @@ export function consumption(entries: Entry[]) {
   return { per, tanks, average: used ? dist / used : undefined };
 }
 
+/** O último tanque medido e quanto ele fugiu da média dos anteriores com o mesmo combustível. */
+export function lastTank(entries: Entry[]) {
+  const { tanks } = consumption(entries), t = tanks.at(-1);
+  if (!t) return undefined;
+  const past = tanks.slice(0, -1).filter((x) => x.fuel === t.fuel), perLiter = t.km / t.liters;
+  const average = past.length ? past.reduce((s, x) => s + x.km, 0) / past.reduce((s, x) => s + x.liters, 0) : undefined;
+  return { ...t, perLiter, average, change: average ? perLiter / average - 1 : undefined };
+}
+
 /**
  * Quanto roda um tanque cheio e quanto ainda dá para rodar, na última leitura do painel.
- * Usa o consumo do combustível que está no tanque; GNV fica de fora porque o cilindro não é medido em litros.
+ * Usa o último consumo medido com o combustível que está no tanque; GNV fica de fora porque o cilindro não é medido em litros.
  */
 export function range(d: Data) {
   const cap = d.car?.tank;
@@ -107,9 +116,9 @@ export function range(d: Data) {
   const i = fuel.map((e) => !!e.full).lastIndexOf(true);
   if (!cap || i < 0) return undefined;
   const { tanks } = consumption(fuel);
-  const same = tanks.filter((t) => t.fuel === fuel[i].fuel), use = same.length ? same : tanks;
-  if (!use.length) return undefined;
-  const perLiter = use.reduce((s, t) => s + t.km, 0) / use.reduce((s, t) => s + t.liters, 0);
+  const t = tanks.filter((x) => x.fuel === fuel[i].fuel).at(-1) ?? tanks.at(-1);
+  if (!t) return undefined;
+  const perLiter = t.km / t.liters;
   const now = currentReading(d);
   let left = cap, at = fuel[i].km!;
   for (const e of fuel.slice(i + 1)) {

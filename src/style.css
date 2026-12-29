@@ -280,7 +280,7 @@ details[open] summary { margin-bottom: 12px; }
 .files button { color: var(--late); font-size: .9375rem; min-height: 44px; width: 100%; text-align: center; }
 .attention { color: var(--warn); }
 
-@media (max-width: 379px) { .cluster h1 { font-size: 1.5rem; } .cluster .next { margin-top: var(--s2); } }
+@media (max-width: 379px) { .duo strong { font-size: 1.1875rem; } .duo small { font-size: .875rem; } .cluster h1 { font-size: 1.5rem; } .cluster .next { margin-top: var(--s2); } }
 
 /* Navegação e camadas */
 .tabs { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 12px); left: 50%; translate: -50%; width: min(100% - 24px, 440px); z-index: 5; view-transition-name: tabs; padding: 6px 8px; border-radius: 34px; box-shadow: 0 0 0 1px var(--line), 0 12px 32px -8px rgb(0 0 0 / .45); display: grid; grid-template-columns: repeat(5, 1fr); }

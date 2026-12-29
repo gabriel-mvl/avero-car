@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { ChevronRight } from 'lucide-preact';
 import { data, save, uid, useData } from '../lib/store';
-import { allStatus, consumption, costs, currentReading, range, type Status } from '../lib/calc';
+import { allStatus, costs, currentReading, lastTank, range, type Status } from '../lib/calc';
 import { addMonths, ago, daysBetween, longDate, mon, monthName, monthYear, today } from '../lib/dates';
 import { about, brl, dec1, km } from '../lib/format';
 import { H1, KmField, Odometer, Plate, Sheet, attempt, lateWord, left, toast } from '../ui';
@@ -24,14 +24,32 @@ function YearAhead({ list, now }: { list: Status[]; now: string }) {
   );
 }
 
+/** O que o último tanque completo mostrou, e quanto isso ainda rende. */
+function Autonomy({ now }: { now: string }) {
+  const d = useData(), t = lastTank(d.entries), reach = range(d), read = currentReading(d).date;
+  const head = <h2 class="split"><span>Autonomia</span><a class="link" href={t ? '#/gastos' : '#/novo/combustivel'}>{t ? 'Ver consumo' : 'Anotar'}</a></h2>;
+  if (!t) return <section>{head}<p class="sub">{d.entries.some((e) => e.type === 'combustivel' && e.full) ? 'Falta mais um abastecimento com tanque cheio para medir o consumo.' : 'Anote dois abastecimentos com tanque cheio e o consumo aparece aqui.'}</p></section>;
+  const unit = t.fuel === 'GNV' ? 'km/m³' : 'km/l', pct = Math.round(Math.abs(t.change ?? 0) * 100);
+  const word = t.change == null ? '' : !pct ? 'Igual à sua média' : `${pct}% ${t.change > 0 ? 'acima' : 'abaixo'} da sua média`;
+  // Com leitura antiga o tanque já mudou: o que resta só aparece se ela tiver até 3 dias.
+  const fresh = daysBetween(read, now) <= 3;
+  return (
+    <section>{head}
+      <div class="figure small"><p>Tanque completado em {longDate(t.date)}</p><strong>{dec1(t.perLiter)} {unit}</strong></div>
+      {word && <p class="sub">{word}{t.fuel && ` com ${t.fuel === 'GNV' ? t.fuel : t.fuel.toLowerCase()}`}, de {dec1(t.average!)} {unit}.{pct >= 35 && ' Confira se faltou anotar algum abastecimento.'}</p>}
+      {reach ? <dl class="metrics"><div><dt>Tanque cheio roda</dt><dd>{about(reach.full)}</dd></div>
+        <div><dt>Ainda roda cerca de</dt><dd class={fresh && reach.left != null ? '' : 'none'}>{!fresh ? 'Atualize o km' : reach.left != null ? about(reach.left) : 'Sem dados'}</dd></div></dl>
+        : !d.car!.tank && <a class="link" href="#/carro/editar">Informar a capacidade do tanque</a>}
+    </section>
+  );
+}
+
 export function Home({ openKm }: { openKm: () => void }) {
   const d = useData(); const now = today(); const car = d.car!;
   const all = allStatus(d, now); const known = all.filter((s) => s.state !== 'falta');
   const focus = known[0], rest = known.slice(1, 4);
   const missing = all.length - known.length;
-  const r = currentReading(d); const c = costs(d, now); const avg = consumption(d.entries).average;
-  // Com leitura antiga o tanque já mudou: aqui só aparece se ela tiver até 3 dias.
-  const reach = daysBetween(r.date, now) <= 3 ? range(d)?.left : undefined;
+  const r = currentReading(d); const c = costs(d, now);
   const pinned = d.facts.filter((f) => f.pinned && f.value).sort(byId);
   const photo = usePhoto(car.photoId);
 
@@ -60,6 +78,8 @@ export function Home({ openKm }: { openKm: () => void }) {
         )}
       </div>
 
+      <Autonomy now={now} />
+
       {rest.length > 0 && (
         <section><h2 class="split"><span>Próximos 12 meses</span><a class="link" href="#/plano">Ver fichas</a></h2>
           <YearAhead list={known} now={now} />
@@ -74,8 +94,7 @@ export function Home({ openKm }: { openKm: () => void }) {
 
       <section><a class="duo" href="#/gastos">
         <span><small>Gastos de {monthName(now)}</small><strong>{brl(c.month)}</strong></span>
-        {reach != null ? <span><small>Ainda roda cerca de</small><strong>{about(reach)}</strong></span>
-          : <span><small>Consumo médio</small><strong>{avg ? `${dec1(avg)} km/l` : 'Sem dados'}</strong></span>}</a></section>
+        <span><small>Últimos 12 meses</small><strong>{brl(c.year)}</strong></span></a></section>
     </main>
   );
 }

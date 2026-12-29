@@ -143,7 +143,10 @@ export function EntryForm({ type: t, id, planId }: { type?: EntryType | 'pedagio
       }
     });
     setBusy(false);
-    if (ok) { drafts.drop(key); back(old ? '/registro/' + e.id : '/'); if (toll && !old) toast('Pedágio anotado.', 'Anotar outro', () => go('/novo/pedagio')); else toast(old ? 'Registro atualizado.' : 'Anotado.'); }
+    if (ok) { drafts.drop(key); back(old ? '/registro/' + e.id : '/'); if (toll && !old) toast('Pedágio anotado.', 'Anotar outro', () => go('/novo/pedagio')); else {
+      const v = type === 'combustivel' ? consumption(data.entries).per.get(e.id) : undefined;
+      toast(v ? `Consumo deste tanque: ${dec1(v)} ${e.fuel === 'GNV' ? 'km/m³' : 'km/l'}.` : old ? 'Registro atualizado.' : 'Anotado.');
+    } }
   };
   const del = async () => {
     if (old && await attempt(() => remove('entries', old.id))) { drafts.drop(key); leave(old.id, '/linha'); toast('Registro apagado.', 'Desfazer', () => attempt(() => save('entries', old))); }

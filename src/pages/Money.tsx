@@ -74,7 +74,7 @@ function Consumption() {
           {pts.map((p, i) => <button key={p.e.id} style={{ left: `${x(i)}%`, width: `${100 / pts.length}%`, '--i': i }} aria-pressed={p === cur} aria-label={`${shortDate(p.e.date)}, ${dec1(p.v)} km/l`} onClick={() => setSel(p.e.id)}><i style={{ top: `${y(p.v)}%` }} /></button>)}</div>
       </div>}
       <p class="sub">Média geral de {dec1(average!)} km/l, medida de tanque cheio a tanque cheio.</p>
-      {reach ? <dl class="rows figures"><div><dt>Autonomia do tanque</dt><dd>{about(reach.full)}</dd></div>
+      {reach ? <dl class="rows figures"><div><dt>Autonomia do tanque<small>Pelo último tanque medido</small></dt><dd>{about(reach.full)}</dd></div>
         {reach.left != null && <div><dt>Ainda dá para rodar<small>Na leitura do painel de {shortDate(reach.date)}</small></dt><dd>{about(reach.left)}</dd></div>}</dl>
         : !d.car!.tank && <a class="link" href="#/carro/editar">Informar a capacidade do tanque</a>}
     </section>
